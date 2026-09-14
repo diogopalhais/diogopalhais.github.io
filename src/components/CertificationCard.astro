@@ -1,0 +1,111 @@
+---
+/**
+ * A single certification / credential, shown with its badge image.
+ * Meant to be dropped into MDX content pages (whoami), one per credential.
+ */
+export interface Props {
+  name: string;
+  issuer: string;
+  /** Year or full date as you want it displayed, e.g. "2026" or "Sep 2026" */
+  date?: string;
+  /** Public verification URL (Credly, etc.) */
+  url?: string;
+  /** Badge image path under /public */
+  image?: string;
+  description?: string;
+}
+
+const { name, issuer, date, url, image, description } = Astro.props;
+---
+
+<div class="cert not-prose">
+  {image && (
+    url ? (
+      <a href={url} target="_blank" rel="noopener noreferrer" class="cert__badge" aria-label={`Verify ${name} on Credly`}>
+        <img src={image} alt={`${name} badge`} width="96" height="96" loading="lazy" />
+      </a>
+    ) : (
+      <div class="cert__badge">
+        <img src={image} alt={`${name} badge`} width="96" height="96" loading="lazy" />
+      </div>
+    )
+  )}
+  <div class="cert__body">
+    <h3 class="cert__name">{name}</h3>
+    <p class="cert__meta">
+      <strong>{issuer}</strong>
+      {date && <><span class="cert__sep">—</span>{date}</>}
+    </p>
+    {description && <p class="cert__desc">{description}</p>}
+    {url && (
+      <a href={url} target="_blank" rel="noopener noreferrer" class="cert__link">
+        Verify credential
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H7M17 7V17" />
+        </svg>
+      </a>
+    )}
+  </div>
+</div>
+
+<style>
+  @reference "../styles/global.css";
+
+  .cert {
+    @apply my-6 flex items-start gap-5 rounded-xl border border-border bg-card/50 p-5 transition-colors hover:border-border-hover;
+  }
+
+  .cert__badge {
+    @apply shrink-0;
+  }
+
+  .cert__badge img {
+    @apply h-20 w-20 md:h-24 md:w-24 transition-transform duration-300;
+  }
+
+  a.cert__badge:hover img {
+    transform: scale(1.04) rotate(-2deg);
+  }
+
+  .cert__body {
+    @apply flex min-w-0 flex-col gap-1.5;
+  }
+
+  .cert__name {
+    @apply text-base font-semibold text-text-primary leading-snug;
+  }
+
+  .cert__meta {
+    @apply text-sm text-text-secondary;
+  }
+
+  .cert__meta strong {
+    @apply font-medium text-text-primary;
+  }
+
+  .cert__sep {
+    @apply mx-1.5 text-text-muted;
+  }
+
+  .cert__desc {
+    @apply text-sm leading-relaxed text-text-muted;
+  }
+
+  .cert__link {
+    @apply mt-1 inline-flex items-center gap-1 text-xs font-medium text-accent no-underline hover:text-accent-hover;
+  }
+
+  .cert__link svg {
+    @apply h-3 w-3 transition-transform duration-200;
+  }
+
+  .cert__link:hover svg {
+    transform: translate(2px, -2px);
+  }
+
+  @media (max-width: 480px) {
+    .cert {
+      @apply flex-col gap-4;
+    }
+  }
+</style>
