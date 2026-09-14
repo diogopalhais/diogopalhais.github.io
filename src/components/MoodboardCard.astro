@@ -1,0 +1,432 @@
+---
+import Card from './Card.astro';
+import Moodboard from './Moodboard.tsx';
+import { moodboardItems, type MoodboardItem } from '../data/moodboard';
+
+interface Props {
+  title?: string;
+  hint?: string;
+  items?: MoodboardItem[];
+  aspectMobile?: string;
+  aspectDesktop?: string;
+  allowReset?: boolean;
+  class?: string;
+}
+
+const {
+  title = 'Things I love',
+  hint = 'drag around · click for more',
+  items = moodboardItems,
+  aspectMobile = '4 / 5',
+  aspectDesktop = '2 / 1',
+  allowReset = true,
+  class: className = '',
+} = Astro.props;
+---
+
+<Card variant="media" class:list={['moodboard-card', className]}>
+  <div class="moodboard-card__header">
+    <h3 class="moodboard-card__title">{title}</h3>
+    <span class="moodboard-card__hint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.042 21.672 13.684 16.6m0 0-2.51 2.225.569-9.47 5.227 7.917-3.286-.672ZM12 2.25V4.5m5.834.166-1.591 1.591M20.25 10.5H18M7.757 14.743l-1.59 1.59M6 10.5H3.75m4.007-4.243-1.59-1.59" />
+      </svg>
+      {hint}
+    </span>
+  </div>
+  <Moodboard
+    client:visible
+    items={items}
+    aspectMobile={aspectMobile}
+    aspectDesktop={aspectDesktop}
+    allowReset={allowReset}
+  />
+</Card>
+
+<style>
+  @reference "../styles/global.css";
+
+  .moodboard-card__header {
+    @apply flex items-center justify-between gap-4 px-6 pt-6 pb-2 md:px-8;
+  }
+
+  .moodboard-card__title {
+    @apply text-xs font-medium uppercase tracking-wider text-text-secondary/60 md:text-sm md:text-text-secondary/70;
+  }
+
+  .moodboard-card__hint {
+    @apply flex items-center gap-1.5 text-xs text-text-muted/40;
+  }
+
+  .moodboard-card__hint svg {
+    @apply h-3 w-3;
+  }
+</style>
+
+<style is:global>
+  @reference "../styles/global.css";
+
+  /* ===== Board ===== */
+  .moodboard {
+    position: relative;
+    width: 100%;
+    aspect-ratio: var(--mb-aspect-mobile, 4 / 5);
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    background-image: radial-gradient(color-mix(in srgb, var(--color-text-muted) 22%, transparent) 1px, transparent 1px);
+    background-size: 22px 22px;
+    background-position: center;
+    mask-image: radial-gradient(ellipse at center, black 55%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse at center, black 55%, transparent 100%);
+  }
+
+  @media (min-width: 768px) {
+    .moodboard {
+      aspect-ratio: var(--mb-aspect-desktop, 2 / 1);
+    }
+  }
+
+  /* ===== Items ===== */
+  .mb-item {
+    position: absolute;
+    touch-action: none;
+    cursor: grab;
+    transform: rotate(var(--mb-rotate, 0deg));
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), filter 0.25s ease, scale 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: mbPop 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: var(--mb-delay, 0ms);
+    outline: none;
+  }
+
+  .moodboard--settled .mb-item {
+    animation: none;
+  }
+
+  .mb-item:hover,
+  .mb-item:focus-visible {
+    transform: rotate(calc(var(--mb-rotate, 0deg) * 0.4));
+    scale: 1.03;
+    filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.55));
+  }
+
+  .mb-item:focus-visible > * {
+    box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-accent);
+  }
+
+  .mb-item.is-dragging {
+    cursor: grabbing;
+    transform: rotate(calc(var(--mb-rotate, 0deg) * 0.4 + 1deg));
+    scale: 1.06;
+    filter: drop-shadow(0 28px 40px rgba(0, 0, 0, 0.65));
+    transition: filter 0.15s ease, scale 0.15s ease;
+  }
+
+  .mb-item img {
+    display: block;
+    pointer-events: none;
+    -webkit-user-drag: none;
+  }
+
+  @keyframes mbPop {
+    from {
+      opacity: 0;
+      scale: 0.7;
+      translate: 0 14px;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+      translate: 0 0;
+    }
+  }
+
+  /* Photo */
+  .mb-photo {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 0.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .mb-photo.is-round {
+    aspect-ratio: 1;
+    border-radius: 9999px;
+    border-width: 2px;
+  }
+
+  /* Polaroid */
+  .mb-polaroid {
+    margin: 0;
+    padding: 6% 6% 4%;
+    background: var(--color-cream);
+    border-radius: 3px;
+  }
+
+  .mb-polaroid img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+
+  .mb-polaroid figcaption {
+    font-family: var(--font-mono);
+    font-size: clamp(9px, 0.7rem, 12px);
+    color: #3a3128;
+    text-align: center;
+    padding-top: 8%;
+    padding-bottom: 4%;
+    letter-spacing: 0.02em;
+  }
+
+  /* Sticker */
+  .mb-sticker {
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 24%;
+    background: var(--color-card-hover);
+    border: 1px solid var(--color-border-hover);
+    overflow: hidden;
+    font-size: clamp(22px, 3.2vw, 44px);
+    line-height: 1;
+  }
+
+  .mb-sticker img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Image stickers stand on their own; only emoji stickers get the box */
+  .mb-sticker--image {
+    background: none;
+    border: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  .mb-sticker--image img {
+    object-fit: contain;
+  }
+
+  /* Note */
+  .mb-note {
+    background: var(--color-card-hover);
+    border: 1px solid var(--color-border-hover);
+    border-radius: 0.625rem;
+    padding: clamp(8px, 1.2vw, 16px) clamp(10px, 1.4vw, 18px);
+    display: flex;
+    flex-direction: column;
+    gap: 0.35em;
+  }
+
+  .mb-note__title {
+    font-family: var(--font-mono);
+    font-size: clamp(8px, 0.65rem, 11px);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--color-accent);
+  }
+
+  .mb-note p {
+    margin: 0;
+    font-size: clamp(10px, 0.85rem, 14px);
+    line-height: 1.45;
+    color: var(--color-text-secondary);
+  }
+
+  /* Quote */
+  .mb-quote {
+    margin: 0;
+    padding: clamp(10px, 1.4vw, 20px) clamp(12px, 1.6vw, 22px);
+    border-radius: 0.375rem;
+    background: linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--color-accent) 28%, var(--color-card)) 0%,
+      color-mix(in srgb, var(--color-accent) 12%, var(--color-card)) 100%
+    );
+    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+
+  .mb-quote p {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-style: italic;
+    font-weight: 500;
+    font-size: clamp(11px, 1rem, 16px);
+    line-height: 1.35;
+    color: var(--color-text-primary);
+  }
+
+  /* ===== Reset ===== */
+  .mb-reset {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 999;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: 9999px;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.05em;
+    color: var(--color-text-muted);
+    background: color-mix(in srgb, var(--color-card) 80%, transparent);
+    border: 1px solid var(--color-border);
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease;
+    animation: mbPop 0.3s ease backwards;
+  }
+
+  .mb-reset:hover {
+    color: var(--color-text-primary);
+    border-color: var(--color-border-hover);
+  }
+
+  .mb-reset svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  /* ===== Detail overlay ===== */
+  .mb-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: color-mix(in srgb, var(--color-background) 72%, transparent);
+    backdrop-filter: blur(8px);
+    animation: mbFade 0.2s ease;
+    cursor: default;
+  }
+
+  .mb-detail {
+    position: relative;
+    width: min(100%, 26rem);
+    max-height: 100%;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem;
+    border-radius: 0.75rem;
+    background: var(--color-card-hover);
+    border: 1px solid var(--color-border-hover);
+    box-shadow: var(--shadow-overlay);
+    animation: mbPop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .mb-detail__close {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    color: var(--color-text-muted);
+    background: color-mix(in srgb, var(--color-background) 60%, transparent);
+    cursor: pointer;
+    transition: color 0.2s ease;
+  }
+
+  .mb-detail__close:hover {
+    color: var(--color-text-primary);
+  }
+
+  .mb-detail__close svg {
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+
+  .mb-detail__image {
+    width: 100%;
+    max-height: 14rem;
+    object-fit: cover;
+    border-radius: 0.5rem;
+  }
+
+  .mb-detail__image.is-round {
+    width: 8rem;
+    height: 8rem;
+    border-radius: 9999px;
+    align-self: center;
+  }
+
+  .mb-detail__emoji {
+    font-size: 3rem;
+    line-height: 1;
+    text-align: center;
+    padding: 0.5rem 0;
+  }
+
+  .mb-detail__text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .mb-detail__title {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
+  }
+
+  .mb-detail__body {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--color-text-secondary);
+  }
+
+  .mb-detail__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    align-self: flex-start;
+    margin-top: 0.25rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--color-accent);
+    text-decoration: none;
+  }
+
+  .mb-detail__link:hover {
+    color: var(--color-accent-hover);
+  }
+
+  .mb-detail__link svg {
+    width: 0.8rem;
+    height: 0.8rem;
+    transition: transform 0.2s ease;
+  }
+
+  .mb-detail__link:hover svg {
+    transform: translate(2px, -2px);
+  }
+
+  @keyframes mbFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-item,
+    .mb-reset,
+    .mb-overlay,
+    .mb-detail {
+      animation: none;
+    }
+  }
+</style>

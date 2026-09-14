@@ -7,6 +7,7 @@ import TechStackCard from '@components/TechStackCard.astro';
 import SpotifyCard from '@components/SpotifyCard.astro';
 import SocialLinks from '@components/SocialLinks.astro';
 import ProjectsCard from '@components/ProjectsCard.astro';
+import MoodboardCard from '@components/MoodboardCard.astro';
 ---
 
 <BaseLayout
@@ -42,12 +43,17 @@ import ProjectsCard from '@components/ProjectsCard.astro';
         <TechStackCard />
       </div>
         
-      <!-- Row 3: Projects -->
+      <!-- Row 3: Moodboard (draggable personality board) -->
+      <div class="bento-card mt-4">
+        <MoodboardCard />
+      </div>
+
+      <!-- Row 4: Projects -->
       <div class="bento-card mt-4">
         <ProjectsCard />
       </div>
       
-      <!-- Row 4: Spotify & Connect -->
+      <!-- Row 5: Spotify & Connect -->
       <div class="mt-4 flex flex-col gap-4 md:flex-row">
         <div class="bento-card flex-1">
           <SpotifyCard />
