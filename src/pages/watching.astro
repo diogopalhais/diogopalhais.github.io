@@ -2,7 +2,7 @@
 import BaseLayout from '@layouts/BaseLayout.astro';
 import ContentContainer from '@components/ContentContainer.astro';
 import ContentHeader from '@components/ContentHeader.astro';
-import TraktWatching from '@components/TraktWatching.jsx';
+import Watching from '@components/Watching.jsx';
 import { getEntry } from 'astro:content';
 
 const page = await getEntry('pages', 'watching');
@@ -19,7 +19,7 @@ const { Content } = await page.render();
       </article>
 
       <div class="mt-10">
-        <TraktWatching client:load />
+        <Watching client:load />
       </div>
     </ContentContainer>
   </section>
