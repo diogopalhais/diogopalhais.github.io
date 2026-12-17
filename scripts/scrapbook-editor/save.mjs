@@ -17,6 +17,11 @@
  *       { src: null, item: { type: 'note', … } },     // a new item
  *     ] }                                             // items not listed are taken out
  *
+ * A spread's change can also carry its pages' headings (heads), the values changed in the
+ * spread itself (the left page's) and in its `right`: their words, and how far each is moved
+ * from its place (titleAt). Without items, its list of things stays as it is:
+ *   { chapter: 2, spread: 0, heads: { left: { titleAt: { x: 4, y: -2 } }, right: { subtitle: 'and more' } } }
+ *
  * A colour the file has a name for (YELLOW, TAB.orange) is written by its name, and a sticker
  * from src/assets/scrapbook/stickers with the file's sticker() helper. A picture the book hadn't got gets
  * its small copy made (renderPicture, from scripts/render-scrapbook.mjs) and its shape added
@@ -111,8 +116,8 @@ function valuesOf(element) {
   return undefined;
 }
 
-/** The list of items a change is for: a spread's, by chapter and spread number, or a list in extras */
-function itemsOf(source, { chapter, spread, extra }) {
+/** The scrapbook object, and its lists by name */
+function rootOf(source) {
   let root;
   source.forEachChild(function find(node) {
     if (root) return;
@@ -120,27 +125,40 @@ function itemsOf(source, { chapter, spread, extra }) {
     else node.forEachChild(find);
   });
   if (!root) throw new Error('no `scrapbook` object in scrapbook.ts');
-  const array = (object, name) => {
-    const value = propertyIn(object, name)?.initializer;
-    if (!value || !ts.isArrayLiteralExpression(value)) throw new Error(`no ${name} list`);
-    return value;
-  };
+  return root;
+}
+const array = (object, name) => {
+  const value = propertyIn(object, name)?.initializer;
+  if (!value || !ts.isArrayLiteralExpression(value)) throw new Error(`no ${name} list`);
+  return value;
+};
+
+/** A spread's object, by chapter and spread number */
+function spreadOf(source, { chapter, spread }) {
+  const chapterNode = array(rootOf(source), 'chapters').elements[chapter];
+  if (!chapterNode || !ts.isObjectLiteralExpression(chapterNode)) throw new Error(`no chapter ${chapter}`);
+  const spreadNode = array(chapterNode, 'spreads').elements[spread];
+  if (!spreadNode || !ts.isObjectLiteralExpression(spreadNode)) throw new Error(`no spread ${spread} in chapter ${chapter}`);
+  return spreadNode;
+}
+
+/** The list of items a change is for: a spread's, by chapter and spread number, or a list in extras */
+function itemsOf(source, { chapter, spread, extra }) {
+  const root = rootOf(source);
   if (extra) {
     const extras = propertyIn(root, 'extras')?.initializer;
     if (!extras || !ts.isObjectLiteralExpression(extras)) throw new Error('no extras');
     return array(extras, extra);
   }
-  const chapterNode = array(root, 'chapters').elements[chapter];
-  if (!chapterNode || !ts.isObjectLiteralExpression(chapterNode)) throw new Error(`no chapter ${chapter}`);
-  const spreadNode = array(chapterNode, 'spreads').elements[spread];
-  if (!spreadNode || !ts.isObjectLiteralExpression(spreadNode)) throw new Error(`no spread ${spread} in chapter ${chapter}`);
-  return array(spreadNode, 'items');
+  return array(spreadOf(source, { chapter, spread }), 'items');
 }
 
-/** An item's text with some of its values changed: each changed in place, or added at its end */
-function changed(text, offset, element, changes, source) {
-  const values = valuesOf(element);
-  if (!values) throw new Error(`item at ${source.getLineAndCharacterOfPosition(element.getStart(source)).line + 1} isn't an object`);
+/**
+ * The edits (start, end, text, in the file's places) that change some values of an object:
+ * each changed in place, or taken out, or added after the first of `after` it has (else at
+ * its end)
+ */
+function propertyEdits(values, changes, source, after = []) {
   const edits = [];
   const added = [];
   for (const [key, value] of Object.entries(changes)) {
@@ -157,11 +175,18 @@ function changed(text, offset, element, changes, source) {
     else added.push(`${key}: ${literal(value, key)}`);
   }
   if (added.length) {
-    const last = values.properties.at(-1);
-    edits.push(last ? [last.end, last.end, `, ${added.join(', ')}`] : [values.getStart(source) + 1, values.getStart(source) + 1, ` ${added.join(', ')} `]);
+    const anchor = after.map((name) => propertyIn(values, name)).find(Boolean) ?? values.properties.at(-1);
+    edits.push(anchor ? [anchor.end, anchor.end, `, ${added.join(', ')}`] : [values.getStart(source) + 1, values.getStart(source) + 1, ` ${added.join(', ')} `]);
   }
+  return edits;
+}
+
+/** An item's text with some of its values changed: each changed in place, or added at its end */
+function changed(text, offset, element, changes, source) {
+  const values = valuesOf(element);
+  if (!values) throw new Error(`item at ${source.getLineAndCharacterOfPosition(element.getStart(source)).line + 1} isn't an object`);
   // From the end back, so the places of the edits still to make don't move
-  edits.sort((a, b) => b[0] - a[0]);
+  const edits = propertyEdits(values, changes, source).sort((a, b) => b[0] - a[0]);
   for (const [start, end, insert] of edits) text = text.slice(0, start - offset) + insert + text.slice(end - offset);
   return text;
 }
@@ -169,14 +194,24 @@ function changed(text, offset, element, changes, source) {
 /** The file's text with the changes made; throws, changing nothing, if any can't be */
 export function applyChanges(original, spreads) {
   let text = original;
-  named = new Map(paletteOf(ts.createSourceFile('scrapbook.ts', original, ts.ScriptTarget.Latest, true)).map(({ name, value }) => [value, name]).reverse());
-  // Each spread from the end of the file back, so an earlier one's places don't move
-  const found = spreads.map((change) => {
-    const source = ts.createSourceFile('scrapbook.ts', original, ts.ScriptTarget.Latest, true);
-    return { change, array: itemsOf(source, change), source };
-  });
-  found.sort((a, b) => b.array.pos - a.array.pos);
-  for (const { change, array, source } of found) {
+  const source = ts.createSourceFile('scrapbook.ts', original, ts.ScriptTarget.Latest, true);
+  named = new Map(paletteOf(source).map(({ name, value }) => [value, name]).reverse());
+  // Every edit in the original's places, made from the end of the file back, so an earlier
+  // one's places don't move
+  const edits = [];
+  for (const change of spreads) {
+    if (change.heads) {
+      const spreadNode = spreadOf(source, change);
+      // (a new titleAt goes after the subtitle, or the title)
+      if (change.heads.left) edits.push(...propertyEdits(spreadNode, change.heads.left, source, ['subtitle', 'title']));
+      if (change.heads.right) {
+        const right = propertyIn(spreadNode, 'right')?.initializer;
+        if (!right || !ts.isObjectLiteralExpression(right)) throw new Error(`no right page heading in chapter ${change.chapter}, spread ${change.spread}`);
+        edits.push(...propertyEdits(right, change.heads.right, source, ['subtitle', 'title']));
+      }
+    }
+    if (!change.items) continue;
+    const array = itemsOf(source, change);
     const elements = array.elements;
     // The new list: each item with the comments and the line break before it
     const indent = elements.length ? original.slice(original.lastIndexOf('\n', elements[0].getStart(source)) + 1, elements[0].getStart(source)) : '            ';
@@ -190,9 +225,10 @@ export function applyChanges(original, spreads) {
     const start = elements.length ? elements.pos : array.getStart(source) + 1;
     let end = elements.length ? elements.at(-1).end : start;
     if (original[end] === ',') end += 1;
-    const inner = parts.map((part) => `${part},`).join('');
-    text = text.slice(0, start) + inner + text.slice(end);
+    edits.push([start, end, parts.map((part) => `${part},`).join('')]);
   }
+  edits.sort((a, b) => b[0] - a[0]);
+  for (const [start, end, insert] of edits) text = text.slice(0, start) + insert + text.slice(end);
   // Still a file TypeScript can read, or nothing is written
   const check = ts.createSourceFile('scrapbook.ts', text, ts.ScriptTarget.Latest, true);
   const errors = check.parseDiagnostics ?? [];
@@ -212,7 +248,7 @@ export async function save(spreads) {
   const text = applyChanges(original, spreads);
   if (text === original) return false;
   const shapes = JSON.parse(readFileSync(SHAPES, 'utf8'));
-  const pictures = spreads.flatMap((change) => change.items.map((entry) => entry.item).filter((item) => item?.type === 'picture'));
+  const pictures = spreads.flatMap((change) => (change.items ?? []).map((entry) => entry.item).filter((item) => item?.type === 'picture'));
   const fresh = pictures.filter((picture) => !shapes[picture.id] || !existsSync(join(ROOT, 'public/images/scrapbook', `${picture.id}.webp`)));
   for (const picture of fresh) {
     const { width, height } = await renderPicture(picture);

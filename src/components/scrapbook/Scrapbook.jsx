@@ -35,6 +35,8 @@ const forEditing = (volume) => ({
     ...chapter,
     spreads: chapter.spreads.map((spread, si) => ({
       ...spread,
+      // Its pages' headings are picked by this (head.<chapter>.<spread>.<side>)
+      __head: `${ci}.${si}`,
       items: spread.items.map((item, ii) => ({ ...item, __key: `${ci}.${si}.${ii}`, __src: ii })),
     })),
   })),
@@ -851,7 +853,7 @@ export default function Scrapbook({ volume: given, shapes, start = 0, embedded =
             setDraft={setDraft}
             original={given}
             forEditing={forEditing}
-            open={{ left: pages[leftIndex], right: pages[rightIndex] }}
+            open={{ left: pages[leftIndex], right: pages[rightIndex], leftIndex, rightIndex }}
             onDone={stopEditing}
           />
         </Suspense>
@@ -1001,7 +1003,12 @@ const Page = memo(function Page({ page, number, volume, chapters, shapes, near, 
               className="scrapbook__chapter"
               data-minor={!opener || undefined}
               data-opener={opener || undefined}
-              style={offTrue(head.title, 3, 2)}
+              // (in the editor: picked and moved as a whole, words under it and all)
+              data-edit={spread.__head ? `head.${spread.__head}.${side}` : undefined}
+              style={{
+                ...offTrue(head.title, 3, 2),
+                ...(head.titleAt && { translate: `calc(var(--pu) * ${head.titleAt.x}) calc(var(--pu) * ${head.titleAt.y})` }),
+              }}
             >
               {side === 'left' && kicker && !head.continued && <p className="scrapbook__chapter-kicker">{kicker}</p>}
               {/* A part too big for one page carries on: the next says so, in a line, not a title */}

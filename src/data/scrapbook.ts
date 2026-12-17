@@ -282,11 +282,14 @@ export interface ScrapbookSpread {
   /** Whether the left page carries on the part before it rather than starting one: it says
       so in a line, not a title */
   continued?: boolean;
+  /** How far the left page's heading is moved from its place, in page units (the scrapbook
+      editor sets it when the heading is dragged); the right page's is in `right` */
+  titleAt?: { x: number; y: number };
   /** The right page's own title, when it's about something else than the left; `continued`
       when it carries on the left's part */
   /** slug: the right page's own name in the address (#scrapbook/<slug>), for a link to it
       alone: on a phone it opens on that page rather than on the left one */
-  right?: { title: string; subtitle?: string; continued?: boolean; slug?: string };
+  right?: { title: string; subtitle?: string; continued?: boolean; slug?: string; titleAt?: { x: number; y: number } };
   items: ScrapbookItem[];
 }
 
@@ -526,19 +529,19 @@ export const scrapbook: ScrapbookVolume = {
           slug: 'hardware',
           title: 'Uses',
           subtitle: 'what I work with, and on',
-          right: { title: 'Hardware', subtitle: 'on my desk, and in my bag' },
+          right: { title: 'Hardware', subtitle: 'on my desk, and in my bag', titleAt: { x: 0.5, y: -3.5 } },
           items: [
             { type: 'marker', color: GREEN, page: 'left', x: 4, y: 30, w: 90, ratio: 0.74, strokes: 13, seed: 12, tilt: 1 },
             { type: 'picture', id: 'setup', src: 'src/assets/scrapbook/setup-1400.webp', title: 'The home desk', kind: 'print', page: 'left', x: 8, y: 34, w: 84, tilt: -1.5, label: 'the home desk' },
             { type: 'note', text: 'looking for a nice OLED monitor to upgrade', color: TAB.sand, page: 'left', x: 12, y: 102, w: 32, tilt: -4, size: 5.6 },
-            { type: 'picture', id: 'duck', src: 'src/assets/scrapbook/stuck/duck.webp', title: 'A rubber duck', kind: 'cutout', page: 'left', x: 68, y: 113, w: 20.5, tilt: 6 },
+            { type: 'picture', id: 'duck', src: 'src/assets/scrapbook/stuck/duck.webp', title: 'A rubber duck', kind: 'cutout', page: 'left', x: 49.5, y: 108, w: 20.5, tilt: 6 },
 
-            { type: 'picture', id: 'macbook', src: '/images/macbook-pro.webp', title: 'MacBook Pro 16"', note: 'M4 Pro, 24GB, for work', kind: 'cutout', page: 'right', x: 6, y: 29, w: 48, tilt: -3, label: 'MacBook Pro, M4 Pro' },
-            { type: 'picture', id: 'iphone', src: '/images/iphone-16-plus.webp', title: 'iPhone 16 Plus', kind: 'cutout', page: 'right', x: 46, y: 33, w: 13, tilt: 8 },
-            { type: 'receipt', title: 'home setup', lines: ['Custom desktop', 'Ryzen 5, RTX 4060\u00a0Ti, 32GB', 'Philips 27" monitor', 'Razer Basilisk X', 'SteelSeries Apex 3 TKL', 'Sony WH-1000XM5'], page: 'right', x: 4, y: 74, w: 58, tilt: 2, size: 5.2 },
-            { type: 'picture', id: 'xm5', src: '/images/sony-wh-1000xm5.webp', title: 'Sony WH-1000XM5', kind: 'cutout', page: 'right', x: 67, y: 27, w: 25, tilt: 6 },
-            { type: 'picture', id: 'x-t100', src: '/images/fujifilm-x-t100-front.webp', title: 'Fujifilm X-T100', kind: 'cutout', page: 'right', x: 63, y: 66, w: 33, tilt: 5, label: 'Fujifilm X-T100' },
-            { type: 'receipt', title: 'on the go', lines: ['iPhone 16 Plus', 'Apple Watch SE', 'LG Tone Free FP5'], page: 'right', x: 56, y: 100, w: 41, tilt: -3, size: 5.2 },
+            { type: 'picture', id: 'macbook', src: '/images/macbook-pro.webp', title: 'MacBook Pro 16"', note: 'M4 Pro, 24GB, for work', kind: 'cutout', page: 'right', x: 7, y: 37, w: 48, tilt: -3, label: 'MacBook Pro, M4 Pro', labelAt: 'left' },
+            { type: 'picture', id: 'iphone', src: '/images/iphone-16-plus.webp', title: 'iPhone 16 Plus', kind: 'cutout', page: 'right', x: 50, y: 36.5, w: 13, tilt: 8, label: 'iPhone 16 Plus', labelAt: 'top-right' },
+            { type: 'receipt', title: 'home setup', lines: ['Custom desktop', 'Ryzen 5, RTX 4060\u00a0Ti, 32GB', 'Philips 27" monitor', 'Razer Basilisk X', 'SteelSeries Apex 3 TKL', 'Sony WH-1000XM5'], page: 'right', x: 2, y: 85, w: 58, tilt: 2, size: 5.2 },
+            { type: 'picture', id: 'xm5', src: '/images/sony-wh-1000xm5.webp', title: 'Sony WH-1000XM5', kind: 'cutout', page: 'right', x: 72.5, y: 31, w: 23, tilt: 6, label: 'Sony WH-1000XM5' },
+            { type: 'picture', id: 'x-t100', src: '/images/fujifilm-x-t100-front.webp', title: 'Fujifilm X-T100', kind: 'cutout', page: 'right', x: 69.5, y: 76.5, w: 25, tilt: 5, label: 'Fujifilm X-T100' },
+            { type: 'receipt', title: 'on the go', lines: ['iPhone 16 Plus', 'Apple Watch SE', 'LG Tone Free FP5'], page: 'right', x: 52, y: 106, w: 41, tilt: -3, size: 5.2 },
           ],
         },
         {
@@ -822,14 +825,17 @@ export const scrapbook: ScrapbookVolume = {
         {
           slug: 'skate',
           title: 'Skate',
-          subtitle: 'parks and ramps, day and night',
+          subtitle: 'parks and ramps, day and night', titleAt: { x: -4.5, y: 0 },
           items: [
             // The three photos over both pages, bigger, no captions
             { type: 'picture', id: 'skate-night', src: 'src/assets/scrapbook/photos/skate-night.webp', title: 'Skating a bowl at night', kind: 'print', page: 'left', x: 8, y: 30, w: 58.5, tilt: -3, fix: 'none' },
             { type: 'tape', pattern: 'plain', color: YELLOW, page: 'left', x: 28, y: 27, w: 20, tilt: 5 },
-            { type: 'picture', id: 'skate-leon', src: 'src/assets/scrapbook/photos/skate-leon.webp', title: 'Skating a ramp in León', kind: 'print', page: 'right', x: 7, y: 10, w: 56, tilt: 4 },
-            { type: 'picture', id: 'skate-ollie', src: 'src/assets/scrapbook/photos/skate-ollie.webp', title: 'An ollie by the green wall', kind: 'print', page: 'right', x: 41.5, y: 69, w: 45, tilt: 8, fix: 'corners' },
-            { type: 'text', text: '__falls__ not pictured.', page: 'left', x: 62, y: 120, w: 26, tilt: -4, size: 5.6 },
+            { type: 'picture', id: 'skate-leon', src: 'src/assets/scrapbook/photos/skate-leon.webp', title: 'Skating a ramp in León', kind: 'print', page: 'right', x: 7, y: 8.5, w: 56, tilt: 4 },
+            { type: 'picture', id: 'skate-ollie', src: 'src/assets/scrapbook/photos/skate-ollie.webp', title: 'An ollie by the green wall', kind: 'print', page: 'right', x: 41.5, y: 67, w: 48.5, tilt: 8, fix: 'corners' },
+            { type: 'text', text: '__falls__ not pictured.', page: 'left', x: 9, y: 122, w: 42.5, tilt: 2, size: 5.6 },
+            { type: 'picture', id: 'gummy-bear', src: 'src/assets/scrapbook/stuck/gummy-bear.webp', title: 'Gummy bear', kind: 'cutout', page: 'right', x: 61, y: 7.5, w: 14, tilt: -3 },
+            sticker('good-times', 'Good times', { page: 'right', x: 28.5, y: 81, w: 18, tilt: -2 }),
+            { type: 'picture', id: 'pasted-2026-12-17-7', src: 'src/assets/scrapbook/pasted-2026-12-17-7.webp', title: 'Pasted 2026 12 17 7', kind: 'print', page: 'left', x: 50, y: 88.5, w: 47, tilt: 1 },
           ],
         },
       ],
@@ -843,17 +849,15 @@ export const scrapbook: ScrapbookVolume = {
         {
           slug: 'photos',
           title: 'Photos',
-          subtitle: 'pictures I like',
+          subtitle: 'pictures I like', titleAt: { x: -1.5, y: -3 },
           items: [
             { type: 'marker', color: RED, page: 'left', x: 1, y: 30, w: 58, ratio: 1.72, strokes: 8, seed: 16, tilt: -1 },
-            { type: 'picture', id: '25-de-abril', src: 'src/assets/scrapbook/photos/25-de-abril.webp', title: '25 de Abril: a sign that reads “25 de Abril sempre, fascismo nunca mais”, and red carnations', kind: 'print', page: 'left', x: 4.5, y: 36, w: 50, tilt: -3 },
+            { type: 'picture', id: '25-de-abril', src: 'src/assets/scrapbook/photos/25-de-abril.webp', title: '25 de Abril: a sign that reads “25 de Abril sempre, fascismo nunca mais”, and red carnations', kind: 'print', page: 'left', x: 4.5, y: 35.5, w: 50, tilt: -3 },
 
-            { type: 'picture', id: 'she-changes', src: 'src/assets/scrapbook/photos/she-changes.jpg', title: 'She Changes, the net sculpture over the roundabout in Matosinhos, in fog', kind: 'print', page: 'left', x: 45.5, y: 101, w: 46, tilt: 5 },
+            { type: 'picture', id: 'golden-hour', src: 'src/assets/scrapbook/photos/golden-hour.webp', title: 'People under the trees at sunset, the light coming through towards a bridge', kind: 'print', page: 'right', x: 6.5, y: 5.5, w: 86, tilt: 2, label: 'golden hour' },
 
-            { type: 'picture', id: 'golden-hour', src: 'src/assets/scrapbook/photos/golden-hour.webp', title: 'People under the trees at sunset, the light coming through towards a bridge', kind: 'print', page: 'right', x: 7, y: 12, w: 86, tilt: 2, label: 'golden hour' },
-            // From the last page, now gone: the two that were stuck on it
-            sticker('good-times', 'Good times', { page: 'right', x: 64, y: 108, w: 21, tilt: 5 }),
-            { type: 'picture', id: 'gummy-bear', src: 'src/assets/scrapbook/stuck/gummy-bear.webp', title: 'A yellow gummy bear', kind: 'cutout', page: 'right', x: 46, y: 110, w: 12, tilt: -10 },
+            { type: 'picture', id: 'she-changes', src: 'src/assets/scrapbook/photos/she-changes.jpg', title: 'She Changes, the net sculpture over the roundabout in Matosinhos, in fog', kind: 'print', page: 'right', x: 6, y: 88, w: 58, tilt: 5 },
+            { type: 'picture', id: 'pasted-2026-12-17-2', src: 'src/assets/scrapbook/pasted-2026-12-17-2.webp', title: 'Pasted 2026 12 17 2', kind: 'cutout', page: 'left', x: 60.5, y: 100.5, w: 23.5, tilt: 9 },
           ],
         },
       ],
@@ -869,15 +873,18 @@ export const scrapbook: ScrapbookVolume = {
           subtitle: 'what I wear, ride and like',
           items: [
             // Aimé Leon Dore's name, brushed in navy
-            sticker('aime-leon-dore', 'Aimé Leon Dore', { page: 'left', x: 108, y: 124, w: 49, tilt: 4 }),
+            sticker('aime-leon-dore', 'Aimé Leon Dore', { page: 'left', x: 37, y: 112.5, w: 49, tilt: 4 }),
 
             { type: 'picture', id: 'oakley', src: '/images/oakley-sunglasses.webp', title: 'Oakley sunglasses', kind: 'cutout', page: 'right', x: 18, y: 9, w: 66, tilt: -3 },
-            { type: 'picture', id: 'boston', src: '/images/birkenstock-boston.webp', title: 'Birkenstock Boston', kind: 'cutout', page: 'right', x: 4.5, y: 36, w: 48, tilt: 3, label: 'Birkenstock Boston', labelAt: 'left' },
-            { type: 'picture', id: 'carhartt-detroit', src: 'src/assets/scrapbook/carhartt-detroit.webp', title: 'Carhartt WIP Detroit jacket', kind: 'cutout', page: 'right', x: 56.5, y: 27.5, w: 38, tilt: 5, label: 'Carhartt WIP Detroit' },
-            { type: 'picture', id: 'twojeys', src: 'src/assets/scrapbook/photos/twojeys.jpg', title: 'TwoJeys: a hand in star rings on an old Canon camcorder', kind: 'print', page: 'right', x: 57.5, y: 76.5, w: 32, tilt: 4, label: 'the best hoodie', labelAt: 'left' },
+            { type: 'picture', id: 'boston', src: '/images/birkenstock-boston.webp', title: 'Birkenstock Boston', kind: 'cutout', page: 'right', x: 6.5, y: 45, w: 44, tilt: 3, label: 'Birkenstock Boston', labelAt: 'left' },
+            { type: 'picture', id: 'carhartt-detroit', src: 'src/assets/scrapbook/carhartt-detroit.webp', title: 'Carhartt WIP Detroit jacket', kind: 'cutout', page: 'right', x: 53, y: 37.5, w: 42.5, tilt: 5, label: 'Carhartt WIP Detroit' },
             // A sketch of the Salomon XT-6, on the box's black
-            { type: 'picture', id: 'salomon-xt6', src: 'src/assets/scrapbook/salomon-xt6.png', title: 'Salomon XT-6', note: 'a pencil sketch on its box', kind: 'print', page: 'right', x: 8, y: 68.5, w: 38, tilt: -4, fix: 'none', label: 'Salomon XT-6', labelAt: 'left' },
-            { type: 'tape', pattern: 'plain', color: MASKING, page: 'right', x: 18, y: 82, w: 16, tilt: 6 },
+            { type: 'picture', id: 'salomon-xt6', src: 'src/assets/scrapbook/salomon-xt6.png', title: 'Salomon XT-6', note: 'a pencil sketch on its box', kind: 'print', page: 'right', x: 7, y: 90.5, w: 38, tilt: -4, fix: 'none', label: 'Salomon XT-6', labelAt: 'left' },
+            { type: 'tape', pattern: 'plain', color: MASKING, page: 'right', x: 17, y: 89.5, w: 16, tilt: 6 },
+            { type: 'picture', id: 'pasted-2026-12-17-3', src: 'src/assets/scrapbook/pasted-2026-12-17-3.webp', title: 'Pasted 2026 12 17 3', kind: 'cutout', page: 'left', x: 12.5, y: 50.5, w: 20.5, tilt: 4 },
+            { type: 'picture', id: 'pasted-2026-12-17-4', src: 'src/assets/scrapbook/pasted-2026-12-17-4.webp', title: 'Pasted 2026 12 17 4', kind: 'cutout', page: 'left', x: 44, y: 74, w: 40, tilt: -6, label: 'Uniqlo bag' },
+            { type: 'picture', id: 'pasted-2026-12-17-5', src: 'src/assets/scrapbook/pasted-2026-12-17-5.webp', title: 'Pasted 2026 12 17 5', kind: 'cutout', page: 'left', x: 11, y: 101, w: 18.5, tilt: -6 },
+            { type: 'picture', id: 'pasted-2026-12-17-8', src: 'src/assets/scrapbook/pasted-2026-12-17-8.webp', title: 'Pasted 2026 12 17 8', kind: 'print', page: 'right', x: 52.5, y: 93.5, w: 32.5, tilt: 3, label: 'twojeys' },
           ],
         },
       ],
@@ -899,6 +906,7 @@ export const scrapbook: ScrapbookVolume = {
             // ...and a hand in ink tapping it, as a Sim is picked
             { type: 'picture', id: 'pointing-hand', src: 'src/assets/scrapbook/stuck/pointing-hand.webp', title: 'A hand, tapping', kind: 'ink', page: 'right', x: 24.5, y: 53, w: 10, tilt: -8 },
             { type: 'picture', id: 'hv1kc4cwgaayrrk', src: 'src/assets/scrapbook/photos/this-is-fine.jpeg', title: 'this is fine', kind: 'print', page: 'right', x: 41.5, y: 13, w: 49.5, tilt: 8 },
+            { type: 'picture', id: 'pasted-2026-12-17-6', src: 'src/assets/scrapbook/pasted-2026-12-17-6.webp', title: 'Pasted 2026 12 17 6', kind: 'cutout', page: 'right', x: 32.5, y: 72.5, w: 18, tilt: 5 },
           ],
         },
       ],
@@ -925,13 +933,14 @@ export const scrapbook: ScrapbookVolume = {
       { type: 'picture', id: 'easy2rec-icon', src: 'src/assets/photos/easy2rec-icon.png', title: 'Easy2rec icon', kind: 'cutout', page: 'right', x: 40, y: 106.5, w: 18, tilt: -4 },
     ],
     contents: [
-      { type: 'tape', pattern: 'plain', color: MASKING, page: 'left', x: 62, y: 6, w: 28, tilt: 8 },
+      { type: 'tape', pattern: 'plain', color: TAB.pink, page: 'left', x: 62, y: 6, w: 28, tilt: 8 },
+      { type: 'picture', id: 'pointing-hand', src: 'src/assets/scrapbook/stuck/pointing-hand.webp', title: 'A hand, tapping', kind: 'ink', page: 'left', x: 63, y: 11.5, w: 8.5, tilt: -40 },
     ],
     intro: [
       // Who keeps it: the photo on the home page, as a polaroid, at the top
       { type: 'picture', id: 'profile', src: 'src/assets/scrapbook/profile.png', title: 'Diogo Palhais', kind: 'print', page: 'right', x: 7, y: 9, w: 50, tilt: -3, fix: 'none' },
       // ...and beside it, who keeps it, in a line
-      { type: 'text', text: 'a millennial and lifelong __internet citizen__, building for the web, front to back.', page: 'right', x: 61.5, y: 13, w: 31, tilt: 3, size: 5.6 },
+      { type: 'text', text: 'a millennial and lifelong __internet citizen__, building for the web, front to back.', page: 'right', x: 61.5, y: 13, w: 34, tilt: 3, size: 5.6 },
       // What's in it, in short: the years and the rest marked, the list itself plain
       {
         type: 'text',
@@ -939,11 +948,12 @@ export const scrapbook: ScrapbookVolume = {
         page: 'right', x: 9, y: 70, w: 84, tilt: -1, size: 5.6,
       },
       // A few stickers: drawn ones, as on the cover
-      sticker('web-web3-ai', 'Web, web3, AI', { page: 'right', x: 25, y: 106, w: 26, tilt: -7 }),
-      sticker('eyes', 'Eyes', { page: 'right', x: 60, y: 104, w: 15, tilt: 18 }),
+      sticker('web-web3-ai', 'Web, web3, AI', { page: 'right', x: 8, y: 106.5, w: 26, tilt: -7 }),
+      { type: 'tape', pattern: 'plain', color: SKY, page: 'right', x: 22, y: 4.5, w: 22, tilt: 6 },
+      { type: 'picture', id: 'cursor', src: 'src/assets/scrapbook/stuck/cursor.webp', title: 'A pixel mouse pointer', kind: 'cutout', page: 'right', x: 73.5, y: 103, w: 16, tilt: -28 },
       // (from the index page)
-      sticker('smiley', 'A smile', { page: 'right', x: 69.5, y: 116.5, w: 16, tilt: -8 }),
-      { type: 'tape', pattern: 'plain', color: ORANGE, page: 'right', x: 22, y: 4.5, w: 22, tilt: 6 },
+      sticker('smiley', 'A smile', { page: 'right', x: 77, y: 93.5, w: 15, tilt: -8 }),
+      { type: 'picture', id: 'pasted-2026-12-17-6', src: 'src/assets/scrapbook/pasted-2026-12-17-6.webp', title: 'Pasted 2026 12 17 6', kind: 'cutout', page: 'right', x: 29, y: 109, w: 18, tilt: 9 },
     ],
   },
 };

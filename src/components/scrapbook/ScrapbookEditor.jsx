@@ -2,16 +2,20 @@
  * The scrapbook's editor, in dev only (Scrapbook.jsx loads it under `pnpm dev`, from the
  * "edit" word under the book; it never ships). While it's on:
  *
- *   - a click on a thing on the open pages (or the cover) picks it; a drag moves it
+ *   - a click on a thing on the open pages (or the cover) picks it; a drag moves it, onto the
+ *     other open page too when it's let go over it
  *   - the picked thing's corner handle sizes it, the handle over it tilts it (Shift: 5° steps)
  *   - a picture's label is dragged on its own; the panel puts it under or over the picture
- *   - the panel at the bottom left adds a new thing to the open page, copies, layers or
+ *   - a page's heading is picked and dragged as a thing is (the words under it go with it);
+ *     the panel changes its title and the words written under it
+ *   - the panel at the bottom left adds a new thing to the page last clicked, copies, layers or
  *     takes out the picked one, and changes its numbers, words and colour (the book's own
  *     colours, or any)
  *   - "picture" opens the library: every picture in the book, the images and stickers in
  *     their folders not in it yet (their small copies are made as it saves), and the logos;
- *     and uploads a picture (a click on "Upload", or dropped on the library), which the dev
- *     server keeps compressed and puts on the open page
+ *     and uploads a picture (a click on "Upload", dropped on the library, or pasted with ⌘V
+ *     anywhere but a text field), which the dev server keeps compressed and puts on the page
+ *     last clicked
  *   - keys: arrows nudge (Shift: 5), Delete takes out, Esc lets go, ⌘Z undoes, ⌘D copies,
  *     ] and [ bring forward and send back, ⌘S saves
  *
@@ -46,10 +50,14 @@ const half = (value) => Math.round(value * 2) / 2;
 /**
  * Where a thing is drawn in its page: the page (what it's placed in) and its box there. An
  * SVG (a doodle, a logo, a disc) has no offsetParent or offset sizes, so it's read from its
- * style: left and top as placed, and the size it's drawn at.
+ * style: left and top as placed, and the size it's drawn at. A page's heading is moved from
+ * its place by translate, which the offsets leave out, so it's added.
  */
 function placeOf(element) {
-  if (element.offsetParent) return { paper: element.offsetParent, left: element.offsetLeft, top: element.offsetTop, width: element.offsetWidth, height: element.offsetHeight };
+  if (element.offsetParent) {
+    const [dx = 0, dy = 0] = (getComputedStyle(element).translate.match(/-?[\d.]+(?=px)/g) ?? []).map(Number);
+    return { paper: element.offsetParent, left: element.offsetLeft + dx, top: element.offsetTop + dy, width: element.offsetWidth, height: element.offsetHeight };
+  }
   let paper = element.parentElement;
   while (paper && getComputedStyle(paper).position === 'static') paper = paper.parentElement;
   if (!paper) return null;
@@ -95,6 +103,55 @@ function withItems(volume, where, change) {
   };
 }
 
+/**
+ * A page's heading, by its key (head.<chapter>.<spread>.<left|right>): its words, and how far
+ * it's moved from its place (titleAt), as x and y, as a thing's place is. Not a thing: it's
+ * the spread's own (the left page's) or its right's.
+ */
+const HEAD = /^head\.(\d+)\.(\d+)\.(left|right)$/;
+function headAt(volume, key) {
+  const match = HEAD.exec(key ?? '');
+  if (!match) return null;
+  const [chapter, spread, side] = [Number(match[1]), Number(match[2]), match[3]];
+  const sheet = volume.chapters[chapter]?.spreads[spread];
+  const head = side === 'right' ? sheet?.right : sheet;
+  if (!head) return null;
+  return { head: { chapter, spread, side }, item: { type: 'heading', title: head.title, subtitle: head.subtitle, x: head.titleAt?.x ?? 0, y: head.titleAt?.y ?? 0, page: side } };
+}
+
+/** The book with a heading's words or place changed (a place back at 0, 0 is no titleAt) */
+function withHead(volume, { chapter, spread, side }, values) {
+  const change = (head) => {
+    const next = { ...head };
+    if ('title' in values) next.title = values.title;
+    if ('subtitle' in values) next.subtitle = values.subtitle;
+    if ('x' in values || 'y' in values) {
+      const x = values.x ?? head.titleAt?.x ?? 0;
+      const y = values.y ?? head.titleAt?.y ?? 0;
+      if (x || y) next.titleAt = { x, y };
+      else delete next.titleAt;
+    }
+    return next;
+  };
+  return {
+    ...volume,
+    chapters: volume.chapters.map((sheets, c) =>
+      c !== chapter ? sheets : { ...sheets, spreads: sheets.spreads.map((sheet, s) => (s !== spread ? sheet : side === 'right' ? { ...sheet, right: change(sheet.right) } : change(sheet))) },
+    ),
+  };
+}
+
+/** What changed in a heading, as save.mjs takes it (null: taken out), or null for nothing;
+    the right page's subtitle may be none, so an empty one is taken out */
+function headChanges(now, was, optional = false) {
+  const changes = {};
+  for (const key of ['title', 'subtitle', 'titleAt']) {
+    const value = key === 'subtitle' && optional && now?.[key] === '' ? undefined : now?.[key];
+    if (JSON.stringify(value) !== JSON.stringify(was?.[key])) changes[key] = value ?? null;
+  }
+  return Object.keys(changes).length ? changes : null;
+}
+
 /** The list of things a page shows, for adding to it: a spread's, or the cover's, index's or first page's */
 const listOf = (page) => (page?.kind === 'spread' ? { chapter: page.ci, spread: page.si } : ['cover', 'contents', 'intro'].includes(page?.kind) ? { extra: page.kind } : null);
 
@@ -103,6 +160,11 @@ function changesOf(draft, original) {
   const spreads = [];
   for (const { where, items: now } of lists(draft)) {
     const before = listAt(original, where);
+    // A spread's headings, the left page's and the right's
+    const sheet = where.extra ? null : draft.chapters[where.chapter].spreads[where.spread];
+    const was = where.extra ? null : original.chapters[where.chapter].spreads[where.spread];
+    const heads = sheet && { left: headChanges(sheet, was), right: sheet.right ? headChanges(sheet.right, was.right, true) : null };
+    for (const side of ['left', 'right']) if (heads && !heads[side]) delete heads[side];
     let dirty = now.length !== before.length;
     const items = now.map((item, i) => {
       if (item.__src == null) {
@@ -119,7 +181,9 @@ function changesOf(draft, original) {
       if (Object.keys(changes).length) dirty = true;
       return { src: item.__src, changes };
     });
-    if (dirty) spreads.push({ ...where, items });
+    // (the list only when it changed: without it, save.mjs leaves it as it is)
+    const headed = heads && Object.keys(heads).length;
+    if (dirty || headed) spreads.push({ ...where, ...(dirty && { items }), ...(headed && { heads }) });
   }
   return spreads;
 }
@@ -133,6 +197,11 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
   draftRef.current = draft;
   const drag = useRef(null);
   const made = useRef(0);
+  // The open pages (for the stage's listeners, which outlive a render), and the one last
+  // clicked, by its number in the book: new things go on it
+  const openRef = useRef(open);
+  openRef.current = open;
+  const aim = useRef(null);
   // What can go in (from the dev server): the file's colours, pictures, images not used yet, logos
   const [library, setLibrary] = useState(null);
   const [shelf, setShelf] = useState(null);
@@ -150,7 +219,8 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
   }, [library]);
 
   const changes = useMemo(() => changesOf(draft, original), [draft, original]);
-  const picked = selected ? locate(draft, selected) : null;
+  // A thing, or a page's heading (picked.head)
+  const picked = selected ? (locate(draft, selected) ?? headAt(draft, selected)) : null;
 
   // Every change can be undone
   const commit = useCallback(
@@ -162,6 +232,8 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
   );
   const update = useCallback(
     (key, values) => {
+      const heading = headAt(draftRef.current, key);
+      if (heading) return commit(withHead(draftRef.current, heading.head, values));
       const at = locate(draftRef.current, key);
       if (!at) return;
       commit(withItems(draftRef.current, at.where, (items) => items.map((item) => (item.__key === key ? { ...item, ...values } : item))));
@@ -199,8 +271,10 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
 
   // Put in, copy, layer, take out
   const add = (kind, thing = NEW[kind]) => {
-    // On the right page when it takes things, else the left (the cover is a right page)
-    const page = [open.right, open.left].find((candidate) => listOf(candidate));
+    // On the page last clicked when it takes things, else the right, else the left (the cover
+    // is a right page)
+    const aimed = aim.current === open.leftIndex ? open.left : aim.current === open.rightIndex ? open.right : null;
+    const page = [aimed, open.right, open.left].find((candidate) => listOf(candidate));
     if (!page) return setStatus('Nothing on these pages takes things');
     const n = (made.current += 1);
     const key = `new.${n}`;
@@ -240,20 +314,20 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
   const addLogo = ({ brand, name, mark }) => add('logo', { type: 'logo', brand, name, look: 'round', w: 7, tilt: askew(), mark });
 
   const duplicate = () => {
-    if (!picked) return;
+    if (!picked || picked.head) return;
     const key = `new.${(made.current += 1)}`;
     const copy = { ...picked.item, x: picked.item.x + 3, y: (picked.item.y ?? 0) + 3, __key: key, __src: null };
     commit(withItems(draftRef.current, picked.where, (items) => [...items.slice(0, picked.ii + 1), copy, ...items.slice(picked.ii + 1)]));
     setSelected(key);
   };
   const remove = () => {
-    if (!picked) return;
+    if (!picked || picked.head) return;
     commit(withItems(draftRef.current, picked.where, (items) => items.filter((item) => item.__key !== selected)));
     setSelected(null);
   };
   // Later in the list is on top
   const layer = (step) => {
-    if (!picked) return;
+    if (!picked || picked.head) return;
     commit(
       withItems(draftRef.current, picked.where, (items) => {
         const list = items.filter((item) => item.__key !== selected);
@@ -309,12 +383,15 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
       const handle = under.find((element) => element.dataset?.sbeHandle)?.dataset.sbeHandle;
       const thing = handle ? null : under.map((element) => element.closest('[data-edit]')).find((element) => element?.closest('.scrapbook__face[data-current]'));
       const key = handle ? selected : thing?.dataset.edit;
+      // The page clicked, picked thing or not, is where new things go
+      const face = under.find((element) => element.matches?.('.scrapbook__face[data-current]'));
+      if (face) aim.current = Number(face.dataset.index);
       // A picture's label, held: it moves on its own
       const caption = handle ? null : under.find((element) => element.matches?.('.sbi-caption') && element.closest('[data-edit]') === thing);
       if (!key) return setSelected(null);
       setSelected(key);
       const element = elementOf(key) ?? thing;
-      const at = locate(draftRef.current, key);
+      const at = locate(draftRef.current, key) ?? headAt(draftRef.current, key);
       if (!element || !at) return;
       const paper = placeOf(element)?.paper;
       if (!paper) return;
@@ -324,6 +401,8 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
       drag.current = {
         mode: handle ?? (caption ? 'label' : 'move'),
         key,
+        // (a heading is moved from its place by translate: its place is in the page's CSS)
+        heading: Boolean(at.head),
         element,
         caption,
         unit,
@@ -355,7 +434,8 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
       }
       current.values = values;
       // Drawn at once, saved to the book when let go
-      if ('x' in values) {
+      if ('x' in values && current.heading) element.style.translate = `calc(var(--pu) * ${values.x}) calc(var(--pu) * ${values.y})`;
+      else if ('x' in values) {
         element.style.left = `calc(var(--pu) * ${values.x})`;
         element.style.top = `calc(var(--pu) * ${values.y})`;
       }
@@ -368,10 +448,53 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
       measure();
     };
 
+    /**
+     * A thing let go over the other open page goes onto it, where it was let go: its side
+     * (and its list, when the two pages keep theirs apart, as the index and first page do),
+     * and its place counted from that page. Each page hides what's past its edges, so
+     * without this it would be lost there. True when it went (or couldn't, and went back).
+     */
+    const across = (current) => {
+      const from = current.element.closest('.scrapbook__face');
+      const drawn = current.element.getBoundingClientRect();
+      const x = drawn.left + drawn.width / 2;
+      const y = drawn.top + drawn.height / 2;
+      const onto = [...stage.querySelectorAll('.scrapbook__face[data-current]')].find((face) => {
+        const r = face.getBoundingClientRect();
+        return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+      });
+      if (!from || !onto || onto === from) return false;
+      const { left, right, leftIndex, rightIndex } = openRef.current;
+      const index = Number(onto.dataset.index);
+      const page = index === leftIndex ? left : index === rightIndex ? right : null;
+      const where = listOf(page);
+      const at = locate(draftRef.current, current.key);
+      if (!where || !at) {
+        current.element.style.left = `calc(var(--pu) * ${current.start.x})`;
+        current.element.style.top = `calc(var(--pu) * ${current.start.y})`;
+        setStatus("That page doesn't take things");
+        return true;
+      }
+      const a = from.getBoundingClientRect();
+      const b = onto.getBoundingClientRect();
+      const values = {
+        x: half(current.values.x + (a.left - b.left) / current.unit),
+        y: half(current.values.y + (a.top - b.top) / current.unit),
+        page: page.side ?? (page === right ? 'right' : 'left'),
+      };
+      aim.current = index;
+      if (same(at.where, where)) update(current.key, values);
+      // (new to that list: saved as a thing put in there, and taken out of the other)
+      else commit(withItems(withItems(draftRef.current, at.where, (items) => items.filter((item) => item.__key !== current.key)), where, (items) => [...items, { ...at.item, ...values, __src: null }]));
+      return true;
+    };
+
     const onUp = () => {
       const current = drag.current;
       drag.current = null;
-      if (current?.values) update(current.key, current.values);
+      if (!current?.values) return;
+      if (current.mode === 'move' && !current.heading && across(current)) return;
+      update(current.key, current.values);
     };
 
     const onClick = (event) => {
@@ -391,7 +514,23 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
     };
-  }, [stageRef, selected, elementOf, measure, update]);
+  }, [stageRef, selected, elementOf, measure, update, commit]);
+
+  // A picture pasted (⌘V, a photo copied from Photos, a browser or a screenshot) is uploaded as
+  // one chosen from the computer is; pasted into a text field, it's that field's
+  useEffect(() => {
+    const onPaste = (event) => {
+      if (event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      const pictures = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith('image/'));
+      if (!pictures.length) return;
+      event.preventDefault();
+      // (a pasted picture is called image.png: named for the day instead, so it says where it came from)
+      const day = new Date().toISOString().slice(0, 10);
+      uploadPictures(pictures.map((file) => new File([file], `pasted-${day}.${file.type.split('/')[1]?.replace('jpeg', 'jpg') ?? 'png'}`, { type: file.type })));
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  });
 
   // Keys (before the book's own: the arrows nudge here instead of turning the page)
   useEffect(() => {
@@ -503,8 +642,13 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
             className="sbe-box"
             style={{ left: box.left, top: box.top, width: box.width, height: box.height, rotate: `${box.tilt}deg` }}
           >
-            <span className="sbe-handle sbe-handle--size" data-sbe-handle="size" title="Drag to size" />
-            <span className="sbe-handle sbe-handle--turn" data-sbe-handle="turn" title="Drag to tilt (Shift: 5° steps)" />
+            {/* (a heading is only moved: its size and lean are the book's) */}
+            {!picked?.head && (
+              <>
+                <span className="sbe-handle sbe-handle--size" data-sbe-handle="size" title="Drag to size" />
+                <span className="sbe-handle sbe-handle--turn" data-sbe-handle="turn" title="Drag to tilt (Shift: 5° steps)" />
+              </>
+            )}
           </div>,
           box.paper,
         )}
@@ -515,7 +659,30 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
             <span>{changes.length ? `changes on ${changes.length} ${changes.length === 1 ? 'page' : 'pages'}` : 'no changes'}</span>
           </p>
 
-          {picked ? (
+          {picked?.head ? (
+            <div className="sbe-picked">
+              <p className="sbe-what">
+                heading
+                <span>{picked.head.side} page</span>
+              </p>
+              <div className="sbe-fields">
+                {field('x', 'number', 'moved x')}
+                {field('y', 'number', 'moved y')}
+                <button type="button" className="sbe-reset" disabled={!picked.item.x && !picked.item.y} onClick={() => update(selected, { x: 0, y: 0 })}>
+                  back in place
+                </button>
+                <label className="sbe-field" data-wide>
+                  <span>title</span>
+                  <input type="text" value={picked.item.title ?? ''} onChange={(event) => update(selected, { title: event.target.value })} />
+                </label>
+                <label className="sbe-field" data-wide>
+                  <span>under it, by hand</span>
+                  <input type="text" value={picked.item.subtitle ?? ''} placeholder="none" onChange={(event) => update(selected, { subtitle: event.target.value })} />
+                </label>
+              </div>
+              {!picked.item.title && <p className="sbe-hint">A page without a title shows no heading: give it one to see it again.</p>}
+            </div>
+          ) : picked ? (
             <div className="sbe-picked">
               <p className="sbe-what">
                 {picked.item.type}
@@ -568,7 +735,7 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
               </div>
             </div>
           ) : (
-            <p className="sbe-hint">Click a thing on the open pages to pick it. Drag to move; the corner sizes it, the top handle tilts it.</p>
+            <p className="sbe-hint">Click a thing on the open pages to pick it. Drag to move, onto the other page too; the corner sizes it, the top handle tilts it. A page's title moves and changes the same way. New things, and pictures pasted with ⌘V, go on the page you clicked last.</p>
           )}
 
           <div className="sbe-row sbe-add">
@@ -659,7 +826,7 @@ function Library({ library, shelf, setShelf, search, setSearch, onPicture, onLog
       </div>
       <p className="sbe-note">
         {shelf === 'unused' ? "Each one's small copy for the book is made when you save. " : ''}
-        Drop pictures here, or upload: each is compressed, and only that copy is kept.
+        Drop pictures here, upload, or paste one (⌘V): each is compressed, and only that copy is kept.
       </p>
       <div className="sbe-grid">
         {list.map((thing) =>

@@ -39,10 +39,10 @@ export default defineConfig({
   redirects,
   vite: {
     plugins: [v1Archive, scrapbookEditor, tailwindcss()],
-    // A build keeps its own cache: sharing the dev server's (node_modules/.vite) empties it
-    // under a running dev server, whose pages then fail to load packages ("504 Outdated
-    // Optimize Dep"), such as the scrapbook editor's react-dom
-    ...(process.argv.includes('build') && { cacheDir: 'node_modules/.vite-build' }),
+    // Only the dev server uses its cache (node_modules/.vite): any other command (build,
+    // check, preview) sharing it empties it under a running dev server, whose pages then fail
+    // to load packages ("504 Outdated Optimize Dep"), such as the scrapbook editor's react-dom
+    ...(!process.argv.includes('dev') && { cacheDir: 'node_modules/.vite-build' }),
     // Bundle the islands' packages when the dev server starts, rather than on first use:
     // finding one mid-session makes Vite re-bundle and break the islands already loaded
     optimizeDeps: {
