@@ -7,7 +7,8 @@ Cloudflare Workers that power the dynamic features of the site.
 | Worker | Description |
 | ------ | ----------- |
 | [spotify](./spotify/) | Fetches currently playing track from Spotify |
-| [visitors](./visitors/) | Counts visits and remembers where the last visitor came from (the homepage's top row) |
+| [visitors](./visitors/) | Counts visits and remembers where the last visitor came from (the line in the clouds) |
+| [markdown](./markdown/) | Serves a page's Markdown copy to AI agents that ask for `text/markdown`, and Link headers that point to it |
 
 ## Deployment
 
@@ -59,6 +60,28 @@ To stop counting your own visits, open the site once in each of your browsers wi
 the homepage then says "not counting you". `?me=off` counts that browser again. The dev
 server never counts; to try the counter locally, run the worker with `wrangler dev
 --local` and start the site with `PUBLIC_VISITORS_URL=http://localhost:8787 pnpm dev`.
+
+### Markdown Worker
+
+```bash
+cd serverless/markdown
+
+# Deploy (no secrets; its routes on diogopalhais.xyz are in wrangler.toml)
+wrangler deploy
+```
+
+Cloudflare's own Markdown for Agents needs a paid plan, so this does the same on the free
+one. The build writes a Markdown copy beside each page (`scripts/markdown-copies.mjs`:
+`/work/seen/index.md` beside `/work/seen/index.html`), and the worker, in front of the
+pages, answers a request with `Accept: text/markdown` with that copy (`Content-Type:
+text/markdown`, `Vary: Accept` and a rough `x-markdown-tokens`). Everything else, and any
+page without a copy, gets the site as it is. Each page also gets Link headers (RFC 8288)
+for agent discovery: its Markdown copy (`alternate` and `describedby`) and the sitemap. Only the pages go through it (the routes); a
+new section of the site needs its route added. To check it:
+
+```bash
+curl -H "Accept: text/markdown" https://diogopalhais.xyz/
+```
 
 ## Local Development
 

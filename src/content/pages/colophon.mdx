@@ -11,7 +11,7 @@ description: How this site is built, from the framework and the scrapbook to the
 - **MDX** — Content
 - **TypeScript** — Type safety
 - **Three.js** — Models the crates, saved as pictures
-- **Cloudflare Workers** — Serverless APIs (Spotify, the visit counter)
+- **Cloudflare Workers** — Serverless APIs (Spotify, the visit counter, Markdown for agents)
 
 ## The scrapbook
 
@@ -41,6 +41,8 @@ Text is `#ededed` on every theme. There is no accent colour: links stand out by 
 ## Hosting
 
 Static site on [GitHub Pages](https://pages.github.com). Serverless functions on [Cloudflare Workers](https://workers.cloudflare.com).
+
+For AI agents, each page has a Markdown copy: ask for it with `Accept: text/markdown`, or add `index.md` to a page's address.
 
 The [first version of this site](/v1/) is kept as it was.
 

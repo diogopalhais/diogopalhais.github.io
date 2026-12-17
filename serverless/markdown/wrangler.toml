@@ -1,0 +1,15 @@
+name = "markdown"
+main = "index.js"
+compatibility_date = "2026-10-01"
+
+# Only the pages that have a Markdown copy go through the worker; the site's pictures,
+# scripts and styles go straight to GitHub Pages. A new section of the site needs its route
+# here too (the routes take a * only at the end, and no query: the homepage with one, as
+# /?me, goes straight to GitHub Pages)
+routes = [
+  { pattern = "diogopalhais.xyz/", zone_name = "diogopalhais.xyz" },
+  { pattern = "diogopalhais.xyz/index.html*", zone_name = "diogopalhais.xyz" },
+  { pattern = "diogopalhais.xyz/work*", zone_name = "diogopalhais.xyz" },
+  { pattern = "diogopalhais.xyz/colophon*", zone_name = "diogopalhais.xyz" },
+  { pattern = "diogopalhais.xyz/sandbox*", zone_name = "diogopalhais.xyz" },
+]

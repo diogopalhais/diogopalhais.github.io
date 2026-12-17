@@ -8,6 +8,8 @@ export interface Props {
 }
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
+// The page's Markdown copy, for AI agents (scripts/markdown-copies.mjs; the 404 page has none)
+const markdownURL = Astro.url.pathname.startsWith('/404') ? null : new URL('index.md', new URL(Astro.url.pathname.replace(/\/?$/, '/'), Astro.site));
 
 const {
   title,
@@ -41,6 +43,7 @@ const fullTitle = title === 'Home' ? 'Diogo Palhais - Senior Software Engineer' 
 
 <!-- Canonical URL -->
 <link rel="canonical" href={canonicalURL} />
+{markdownURL && <link rel="alternate" type="text/markdown" href={markdownURL} />}
 
 <!-- Primary Meta Tags -->
 <title>{fullTitle}</title>

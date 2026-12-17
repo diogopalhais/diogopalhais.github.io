@@ -6,6 +6,8 @@ import react from '@astrojs/react';
 import rehypeBrands from './src/lib/rehype-brands.ts';
 // The scrapbook editor's save, in dev only (scripts/scrapbook-editor/save.mjs)
 import { scrapbookEditor } from './scripts/scrapbook-editor/save.mjs';
+// A Markdown copy of each page, for AI agents (served by serverless/markdown)
+import { markdownCopies } from './scripts/markdown-copies.mjs';
 
 /**
  * The first version of the site is saved as plain files in public/v1/ (scripts/snapshot-v1.mjs).
@@ -31,7 +33,7 @@ export default defineConfig({
   // Cloudflare): canonical links, the share picture and the sitemap use it
   site: 'https://diogopalhais.xyz',
   base: '/',
-  integrations: [mdx(), sitemap(), react()],
+  integrations: [mdx(), sitemap(), react(), markdownCopies()],
   redirects: {
     // The now page is gone: what I'm listening to is on the homepage, the rest in the scrapbook
     '/now': '/',
