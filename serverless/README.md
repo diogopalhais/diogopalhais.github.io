@@ -56,8 +56,8 @@ It answers at `https://visitors.palhais-diogo.workers.dev`. Every page counts a 
 next visitor: no IP address, cookie or history. Allowed sites are set in `ALLOWED_ORIGINS`
 in `wrangler.toml` (any `http://localhost` port is always allowed).
 
-To stop counting your own visits, open the site once in each of your browsers with `?me`:
-the homepage then says "not counting you". `?me=off` counts that browser again. The dev
+To stop counting your own visits, open the site once in each of your browsers with `?me`
+(it then only reads the count). `?me=off` counts that browser again. The dev
 server never counts; to try the counter locally, run the worker with `wrangler dev
 --local` and start the site with `PUBLIC_VISITORS_URL=http://localhost:8787 pnpm dev`.
 

@@ -18,8 +18,6 @@ const COUNTED = 'visits:counted';
 export interface Visits {
   count: number;
   last: { city: string | null; country: string } | null;
-  /** This browser is mine, so it isn't counted */
-  me: boolean;
 }
 
 const read = (storage: Storage, key: string) => {
@@ -58,7 +56,7 @@ export function visit(): Promise<Visits | null> {
   const kept = read(sessionStorage, COUNTED);
   if (kept && !me) {
     try {
-      return (answer = Promise.resolve({ ...JSON.parse(kept), me }));
+      return (answer = Promise.resolve(JSON.parse(kept)));
     } catch {}
   }
   const devOnly = import.meta.env.DEV && !import.meta.env.PUBLIC_VISITORS_URL;
@@ -69,7 +67,7 @@ export function visit(): Promise<Visits | null> {
       if (!data || typeof data.count !== 'number') return null;
       const visits = { count: data.count, last: data.last ?? null };
       if (counts) write(sessionStorage, COUNTED, JSON.stringify(visits));
-      return { ...visits, me };
+      return visits;
     })
     .catch(() => null);
   return answer;

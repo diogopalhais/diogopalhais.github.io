@@ -80,7 +80,6 @@ const pageProps = sky ? { page: true, themes: true, class: 'page-sky' } : {};
         const count = `${visits.count.toLocaleString('en')} ${visits.count === 1 ? 'visit' : 'visits'}`;
         line.querySelector('.visits__last')!.textContent = visits.last ? `Last visitor from ${placeOf(visits.last)}` : '';
         line.querySelector('.visits__count')!.textContent = count;
-        line.querySelector('.visits__me')!.textContent = visits.me ? 'not counting you' : '';
         line.hidden = false;
       });
 
