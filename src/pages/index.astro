@@ -77,10 +77,6 @@ const social = [
             }
           </div>
 
-          <!-- How many have visited, and where the last visitor came from (filled by the visit
-               counter, lib/visits.ts, in BaseLayout); it gives this corner to Back -->
-          <p class="visits" data-visits hidden><span class="visits__last"></span><span class="visits__count"></span><span class="visits__me"></span></p>
-
           <!-- Where I am: Porto's weather now as an icon (a pin until it's known) and its
                time, a small squiggle, then the place (the script below fills them); under it,
                only while something plays, what I'm listening to -->
@@ -312,48 +308,10 @@ const social = [
     margin-inline-start: auto;
   }
 
-  /* The visits: quiet, as what's playing is, at the left of the top row. Its parts run on
-     with a dot between them; on a phone, only the count */
-  /* (it gives way to the place: shorter, and cut with an ellipsis, rather than pushing the
-     place onto a line of its own) */
-  .visits {
-    /* (from nothing, taking the room the place leaves: a row wraps by its items' first
-       widths, before any shrinks) */
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin: 0;
-    font-size: 14px;
-    line-height: 22px;
-    white-space: nowrap;
-    color: color-mix(in oklab, #fff 46%, var(--sky));
-    font-variant-numeric: tabular-nums;
-  }
-
-  .visits > span:empty {
+  /* The visits (written in the clouds, GrainSky's): only on the intro, the scrapbook has
+     the screen to itself */
+  .home:has([data-home-back]:not([hidden])) :global(.visits) {
     display: none;
-  }
-
-  /* A dot between the parts there are */
-  .visits__last:not(:empty) + .visits__count::before,
-  .visits__count + .visits__me:not(:empty)::before {
-    content: '·';
-    margin-inline: 0.5em;
-  }
-
-  /* Back takes the corner while the scrapbook shows */
-  .hero__back:not([hidden]) ~ .visits {
-    display: none;
-  }
-
-  @media (width < 640px) {
-    .visits .visits__last {
-      display: none;
-    }
-    .visits__last:not(:empty) + .visits__count::before {
-      content: none;
-    }
   }
 
   /* What's playing hangs under the line, right-aligned, out of the flow: the page doesn't move

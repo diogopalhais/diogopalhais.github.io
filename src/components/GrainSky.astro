@@ -32,9 +32,13 @@ interface Props {
   page?: boolean;
   /** How many stars */
   stars?: number;
+  /** The visits, written in the low bank of cloud so they rise and drift with it (filled
+      by the visit counter, lib/visits.ts, in BaseLayout); on by default where the sky has
+      its themes: the homepage and every page */
+  visits?: boolean;
 }
 
-const { class: className, stars = 55, themes = false, page = false } = Astro.props;
+const { class: className, stars = 55, themes = false, page = false, visits = themes } = Astro.props;
 
 // The page is served with the default theme's clouds; the script under the sky swaps in
 // another theme's before they first show, if the visitor picked one
@@ -117,6 +121,9 @@ const banks = [
           alt=""
           decoding="async"
         />
+        {visits && bank.side === 'low' && (
+          <p class="visits" data-visits hidden><span class="visits__last"></span><span class="visits__count"></span><span class="visits__me"></span></p>
+        )}
         {/* The span moves, not the svg: the browser can animate a span on its own layer,
             but redraws an svg every frame */}
         {sparkles[bank.side].map((s) => {
@@ -311,6 +318,60 @@ const banks = [
   .grain-sky__bank--low {
     left: calc((100% - var(--grain-sky-low, 70%)) / 2);
     width: var(--grain-sky-low, 70%);
+  }
+
+  /* The visits: handwritten in the low bank of cloud, centred on it (and so on the sky) and
+     a little tilted, in a pale version of the theme's own cloud colour (--sky-ink) with a
+     faint glow of the sky behind: written on the clouds rather than over them. Low on the
+     bank, which reaches 2% of the sky's height below its foot (none on a page's sky, whose
+     clouds sit on a line), just clear of the foot when the bank bobs its 12px down. Its parts run on with a dot
+     between them, and wrap on a phone */
+  .visits {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    bottom: calc(var(--grain-sky-foot, 2svh) + 20px);
+    translate: -50% 0;
+    rotate: -1.5deg;
+    width: max-content;
+    max-width: calc(100vw - 40px);
+    margin: 0;
+    font-family: var(--font-hand);
+    font-size: 26px;
+    font-weight: 400;
+    line-height: 1;
+    text-align: center;
+    text-wrap: balance;
+    color: color-mix(in oklab, var(--sky-ink, #6aaec4) 35%, white);
+    text-shadow: 0 0 10px color-mix(in oklab, var(--sky) 60%, transparent);
+  }
+
+  .grain-sky--page .visits {
+    --grain-sky-foot: 0px;
+  }
+
+  .visits > span:empty {
+    display: none;
+  }
+
+  /* A dot between the parts there are */
+  .visits__last:not(:empty) + .visits__count::before,
+  .visits__count + .visits__me:not(:empty)::before {
+    content: '·';
+    margin-inline: 0.5em;
+  }
+
+  /* On a phone the corner banks reach over the low one, so the low bank, with the line in
+     it, comes to the front */
+  @media (width < 640px) {
+    .grain-sky__bank--low:has(.visits) {
+      z-index: 1;
+    }
+
+    .visits {
+      max-width: calc(100vw - 60px);
+      font-size: 22px;
+    }
   }
 
   .grain-sky__twinkle {
