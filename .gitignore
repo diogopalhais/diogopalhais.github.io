@@ -36,3 +36,6 @@ pnpm-debug.log*
 .agents/
 .claude/skills/
 skills-lock.json
+
+# Videos recorded from scripts/video-scenes/ (see the README)
+videos/

@@ -115,6 +115,21 @@ These are made once and saved; the pages only show the results. Each script's he
 | `scripts/prepare-mockup.mjs`        | A device mockup from a photo                                 |
 | `scripts/snapshot-v1.mjs`           | The `/v1/` archive (only if it has to be made again)         |
 
+### Videos for X
+
+The scenes in `scripts/video-scenes/` describe short videos of the site's animations: `entrance` (the homepage arriving), `tour` (the entrance, the scrapbook leafed through, the sky changed), `sky` and `scrapbook`. `site.mjs` holds what they share. They're recorded with my [`dp-site-video`](https://github.com/diogopalhais/skills/tree/main/skills/dp-site-video) skill: frame by frame, so the video is smooth and the same every run, as a 1920×1080, 60 fps MP4 ready for X, the site in a macOS browser window with a cursor that clicks.
+
+```bash
+# A quick draft to check (720p, 30 fps): videos/entrance.draft.mp4
+node ~/.claude/skills/dp-site-video/scripts/record.mjs scripts/video-scenes/entrance.mjs --draft
+# The final video, once the draft is right (1080p, 60 fps): videos/entrance.mp4
+node ~/.claude/skills/dp-site-video/scripts/record.mjs scripts/video-scenes/entrance.mjs
+```
+
+Add `--url http://localhost:4321` to record the dev server instead of the live site.
+
+The videos go to `videos/`, which git ignores.
+
 ## What's playing, and the visits
 
 The homepage shows what I'm listening to on Spotify, and how many have visited and where the last visitor came from. Each comes from a Cloudflare Worker; to set them up or redeploy them, see [`serverless/README.md`](./serverless/README.md).
