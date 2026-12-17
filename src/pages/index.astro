@@ -196,7 +196,12 @@ const structuredData = {
                    open book. Its words are its name; the doodles are hidden from screen readers -->
               <div class="intro__more reveal" style="--reveal-index: 5">
                 <button type="button" class="aside" data-home-show="scrapbook" aria-controls="home-scrapbook">
-                  {ASIDE.map(({ word, turn, drop }) => <span class="aside__word" style={`rotate: ${turn}deg; translate: 0 ${drop}px`}>{word}</span>)}
+                  {ASIDE.map(({ word, turn, drop }) => (
+                    <>
+                      <span class="aside__word" style={`rotate: ${turn}deg; translate: 0 ${drop}px`}>{word}</span>
+                      {word === 'my' && <span class="aside__break" aria-hidden="true" />}
+                    </>
+                  ))}
                   <span class="aside__word aside__circled" style="rotate: -2deg">
                     scrapbook
                     <svg class="aside__loop" viewBox="0 0 130 46" preserveAspectRatio="none" aria-hidden="true">
@@ -432,25 +437,26 @@ const structuredData = {
     margin-bottom: 32px;
   }
 
-  /* The avatar's place in the row: 64px. The glass canvas is drawn for a 144px photo
-     (396 by 312, the room the glass needs around it), centred on the avatar and shown at
-     64/144 of its size */
+  /* The avatar's place in the row: 64px (56 on a phone; --avatar, a number of px). The
+     glass canvas is drawn for a 144px photo (396 by 312, the room the glass needs around
+     it), centred on the avatar and shown at avatar/144 of its size */
   .intro__avatar {
+    --avatar: 64;
     position: relative;
     z-index: 2;
-    width: 64px;
-    height: 64px;
+    width: calc(var(--avatar) * 1px);
+    height: calc(var(--avatar) * 1px);
     flex: none;
   }
 
   .intro__avatar :global(.intro__glass) {
     position: absolute;
-    top: -124px;
-    left: -166px;
+    top: calc(var(--avatar) * 0.5px - 156px);
+    left: calc(var(--avatar) * 0.5px - 198px);
     width: 396px;
     height: 312px;
     overflow: visible;
-    scale: calc(64 / 144);
+    scale: calc(var(--avatar) / 144);
   }
 
   /* ---------- The entrance: the photo's glass plays large in the middle of the screen;
@@ -578,6 +584,12 @@ const structuredData = {
 
   .aside__word {
     display: inline-block;
+  }
+
+  /* On a phone the note is written on two lines, centred, "the long version is in my" over
+     "scrapbook"; elsewhere on one */
+  .aside__break {
+    display: none;
   }
 
   /* The circled word, and the loop round it: wider and taller than the word, overshooting
@@ -778,6 +790,114 @@ const structuredData = {
     }
   }
 
+  /* ---------- On a phone: everything a step smaller, the note on two lines, and the clouds
+     larger and higher, the corner banks reaching in from the sides as they do on a wide
+     screen ---------- */
+  @media (width < 640px) {
+    :global(.home .grain-sky.hero) {
+      --grain-sky-left: 92%;
+      --grain-sky-right: 76%;
+      --grain-sky-low: 200%;
+    }
+
+    /* Room under the words for the taller clouds, and under the book's controls while it
+       shows */
+    .hero__inner {
+      gap: 24px;
+      padding-bottom: max(230px, 62vw);
+    }
+
+    .hero__inner:has(.hero__sections:not([hidden])) {
+      padding-bottom: max(150px, 40vw);
+    }
+
+    .hero__top {
+      min-height: 40px;
+    }
+
+    .here {
+      gap: 6px;
+      font-size: 15px;
+      line-height: 20px;
+    }
+
+    .here__icon :global(svg) {
+      width: 18px;
+      height: 18px;
+    }
+
+    .intro__head {
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .intro__avatar {
+      --avatar: 56;
+    }
+
+    .intro__name {
+      font-size: 26px;
+      line-height: 32px;
+    }
+
+    .intro__role {
+      font-size: 17px;
+      line-height: 22px;
+    }
+
+    .intro__text {
+      font-size: 16px;
+      line-height: 26px;
+    }
+
+    .intro__text p + p {
+      margin-top: 10px;
+    }
+
+    .intro__links {
+      gap: 8px 16px;
+      margin-top: 18px;
+    }
+
+    .intro__links :global(.network .brand-logo) {
+      width: 20px;
+      height: 20px;
+      vertical-align: -5px;
+    }
+
+    .intro__more {
+      margin-top: 36px;
+      padding-inline-start: 0;
+      text-align: center;
+    }
+
+    .aside {
+      justify-content: center;
+      font-size: 26px;
+      transform-origin: center;
+    }
+
+    /* The break is a line of its own, with nothing on it: it takes back the gap under it */
+    .aside__break {
+      display: block;
+      flex-basis: 100%;
+      height: 0;
+      margin-block-end: -0.4em;
+    }
+
+    /* The star (with the gap before it) takes no more room than the space before the
+       circled word, so the word itself sits in the middle of its line */
+    .aside__star {
+      width: 15px;
+      height: 15px;
+      margin-inline-end: calc(0.42em - 0.28em - 0.5em - 15px);
+    }
+
+    .grain-button--cta {
+      font-size: 15px;
+    }
+  }
+
   /* ---------- Swapping views: both take the same place; the one leaving fades up and
      out, the one coming fades up and in ---------- */
   .home-view {
@@ -938,7 +1058,9 @@ const structuredData = {
       const from = { translate: `${home.style.getPropertyValue('--entrance-x')} ${home.style.getPropertyValue('--entrance-y')}`, scale: '1' };
       // In place (the attribute off), the glass sits where the CSS puts it
       home.removeAttribute('data-entrance');
-      glass.animate([from, { translate: '0px 0px', scale: String(64 / 144) }], {
+      // (to the avatar's own size: 64px, or 56 on a phone)
+      const size = home.querySelector('.intro__avatar')!.getBoundingClientRect().width;
+      glass.animate([from, { translate: '0px 0px', scale: String(size / 144) }], {
         duration: MOVE_MS,
         easing: 'cubic-bezier(0.65, 0, 0.25, 1)',
       });

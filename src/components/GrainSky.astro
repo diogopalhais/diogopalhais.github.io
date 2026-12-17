@@ -364,10 +364,10 @@ const banks = [
   }
 
   /* On a phone the corner banks reach over the low one, so the low bank, with the line in
-     it, comes to the front */
+     it, comes to the front (over the corner banks' pictures, which are z-index 1) */
   @media (width < 640px) {
     .grain-sky__bank--low:has(.visits) {
-      z-index: 1;
+      z-index: 2;
     }
 
     .visits {
