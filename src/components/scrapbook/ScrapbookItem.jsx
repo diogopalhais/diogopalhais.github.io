@@ -8,7 +8,7 @@
  * Sizes are in --pu, a hundredth of a page's width (ScrapbookItem.css), so a thing keeps its
  * size against the page.
  */
-import { useEffect, useId, useState } from 'react';
+import { Fragment, useEffect, useId, useState } from 'react';
 import { sized } from '@lib/covers';
 import { fetchRecent } from '@lib/seen';
 import './ScrapbookItem.css';
@@ -431,7 +431,7 @@ function joined(text) {
  * Words marked three ways, as a pen and a highlighter would: between double asterisks
  * (**like this**) gone over with the highlighter, between double underscores (__like this__)
  * underlined in pen, between double exclamation marks (!!like this!!) written over again, in
- * heavier ink
+ * heavier ink. One mark can hold another (**!!like this!!**: highlighted and heavier)
  */
 const MARKS = {
   '**': { Tag: 'mark', className: 'sbi-mark' },
@@ -450,6 +450,15 @@ function marked(text) {
     const { Tag, className } = MARKS[part.slice(0, 2)];
     const words = part.slice(2, -2);
     const after = parts[i + 1]?.match(/^\S+/)?.[0];
+    // A mark inside: its words marked in turn (and, so, free to wrap)
+    if (/\*\*.+?\*\*|__.+?__|!!.+?!!/.test(words)) {
+      return (
+        <Fragment key={i}>
+          <Tag className={className}>{marked(words)}</Tag>
+          {after && <Hand seed={text + i + after}>{after}</Hand>}
+        </Fragment>
+      );
+    }
     if (!after) {
       return (
         <Tag key={i} className={className}>

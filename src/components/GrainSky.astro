@@ -325,9 +325,9 @@ const banks = [
     width: var(--grain-sky-low, 70%);
   }
 
-  /* The visits: handwritten in the low bank of cloud, centred on it (and so on the sky) and
-     a little tilted, in a pale version of the theme's own cloud colour (--sky-ink) with a
-     faint glow of the sky behind: written on the clouds rather than over them. Low on the
+  /* The visits: handwritten in the low bank of cloud, centred on it (and so on the sky),
+     level, and shown wherever the clouds are (the scrapbook open too), in a pale version of the theme's own cloud colour (--sky-ink), with no
+     shadow: written on the clouds. Low on the
      bank, which reaches 2% of the sky's height below its foot (none on a page's sky, whose
      clouds sit on a line), just clear of the foot when the bank bobs its 12px down. Its parts run on with a dot
      between them, and wrap on a phone */
@@ -337,7 +337,6 @@ const banks = [
     left: 50%;
     bottom: calc(var(--grain-sky-foot, 2svh) + 20px);
     translate: -50% 0;
-    rotate: -1.5deg;
     width: max-content;
     max-width: calc(100vw - 40px);
     margin: 0;
@@ -347,8 +346,7 @@ const banks = [
     line-height: 1;
     text-align: center;
     text-wrap: balance;
-    color: color-mix(in oklab, var(--sky-ink, #6aaec4) 35%, white);
-    text-shadow: 0 0 10px color-mix(in oklab, var(--sky) 60%, transparent);
+    color: color-mix(in oklab, var(--sky-ink, #6aaec4) 25%, white);
   }
 
   .grain-sky--page .visits {

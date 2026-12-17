@@ -849,10 +849,14 @@ export const scrapbook: ScrapbookVolume = {
         {
           slug: 'photos',
           title: 'Photos',
-          subtitle: 'pictures I like', titleAt: { x: -1.5, y: -3 },
+          subtitle: 'pictures that i took', titleAt: { x: -3, y: -2.5 },
           items: [
             { type: 'marker', color: RED, page: 'left', x: 1, y: 30, w: 58, ratio: 1.72, strokes: 8, seed: 16, tilt: -1 },
             { type: 'picture', id: '25-de-abril', src: 'src/assets/scrapbook/photos/25-de-abril.webp', title: '25 de Abril: a sign that reads “25 de Abril sempre, fascismo nunca mais”, and red carnations', kind: 'print', page: 'left', x: 4.5, y: 35.5, w: 50, tilt: -3 },
+            // My photos on Unsplash, from its Insights (all time, Dec 2026): rounded down, so they stay true as they grow
+            { type: 'text', text: 'my photos on __Unsplash__ have', page: 'left', x: 63.5, y: 34.5, w: 32, tilt: 3, size: 5.4 },
+            { type: 'text', text: '!!24M+!!', page: 'left', x: 61, y: 45, w: 34, tilt: -4, size: 14, color: '#3d3d3d' },
+            { type: 'text', text: '!!views!!, and 134k downloads: in the top 10% of contributors.', page: 'left', x: 62.5, y: 61, w: 32, tilt: 2, size: 5 },
 
             { type: 'picture', id: 'golden-hour', src: 'src/assets/scrapbook/photos/golden-hour.webp', title: 'People under the trees at sunset, the light coming through towards a bridge', kind: 'print', page: 'right', x: 6.5, y: 5.5, w: 86, tilt: 2, label: 'golden hour' },
 
