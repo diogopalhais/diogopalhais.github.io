@@ -1,0 +1,37 @@
+---
+/**
+ * Dev-only tools. getStaticPaths returns nothing in production builds,
+ * so none of these pages ship with the site.
+ *
+ * /dev/render-crates: the 3D crate render used by scripts/render-crates.mjs
+ * /dev/og: the picture shown when the site is shared, saved by scripts/render-og.mjs
+ */
+import CrateRender from '@components/sandbox/CrateRender.jsx';
+import OgCard from '@components/OgCard.astro';
+import { CRATE_PLASTIC, shownCrates } from '@/data/crates';
+
+export function getStaticPaths() {
+  return import.meta.env.DEV ? [{ params: { tool: 'render-crates' } }, { params: { tool: 'og' } }] : [];
+}
+
+const { tool } = Astro.params;
+const crates = shownCrates.map((id) => ({ id, colour: CRATE_PLASTIC }));
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>{tool}</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    {tool === 'og' ? <OgCard /> : <CrateRender client:only="react" crates={crates} />}
+  </body>
+</html>

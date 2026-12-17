@@ -1,0 +1,15 @@
+---
+/**
+ * The wrapper every section page sits in: a page (global.css) of sections down the reading
+ * column, 72px apart (80px from 641px), starting under the top bar.
+ */
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<div class:list={['page sheet', className]}>
+  <slot />
+</div>

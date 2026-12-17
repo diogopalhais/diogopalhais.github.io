@@ -1,0 +1,89 @@
+---
+/**
+ * The top of the window while scrolling: a progressive blur (nine layers, each a band a
+ * little more blurred than the one under it) and a fade to the page colour, 88px tall.
+ * It grows in over the first 64px scrolled, so it isn't there at the top of the page.
+ * Driven by CSS scroll timelines; where they aren't supported it stays away.
+ */
+const LAYERS = 9;
+const STEP = 0.25; // px of blur added per layer
+
+// Each layer shows in its own 30% band, from the bottom edge up, overlapping the next
+const layers = Array.from({ length: LAYERS }, (_, i) => {
+  const at = (n: number) => `${Math.round((i + n) * 10)}%`;
+  const mask = `linear-gradient(0deg, transparent ${at(0)}, #000 ${at(1)}, #000 ${at(2)}, transparent ${at(3)})`;
+  return `mask-image: ${mask}; -webkit-mask-image: ${mask}; backdrop-filter: blur(${i * STEP}px); -webkit-backdrop-filter: blur(${i * STEP}px)`;
+});
+---
+
+<div class="scroll-fade" aria-hidden="true">
+  {layers.map((style) => <div class="scroll-fade__layer" style={style} />)}
+  <div class="scroll-fade__tint" />
+</div>
+
+<style>
+  .scroll-fade {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 40;
+    height: 88px;
+    pointer-events: none;
+    transform-origin: top;
+    scale: 1 0;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .scroll-fade {
+      animation: scroll-fade-in linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 64px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    @supports (animation-timeline: scroll()) {
+      .scroll-fade {
+        scale: 1;
+        opacity: 0;
+        animation-name: scroll-fade-in-still;
+      }
+    }
+  }
+
+  @keyframes scroll-fade-in {
+    to {
+      scale: 1;
+    }
+  }
+
+  @keyframes scroll-fade-in-still {
+    to {
+      opacity: 1;
+    }
+  }
+
+  .scroll-fade__layer,
+  .scroll-fade__tint {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* The page colour, strong at the top edge and gone by the bottom, eased. Mixed in oklab:
+     in oklch the stops mixed with transparent lose their hue, which then reads as red */
+  .scroll-fade__tint {
+    background-image: linear-gradient(
+      in oklab,
+      var(--color-background),
+      color-mix(in oklab, var(--color-background) 73.7%, transparent) 19%,
+      color-mix(in oklab, var(--color-background) 54%, transparent) 34%,
+      color-mix(in oklab, var(--color-background) 38%, transparent) 47%,
+      color-mix(in oklab, var(--color-background) 28%, transparent) 56.5%,
+      color-mix(in oklab, var(--color-background) 19.2%, transparent) 65%,
+      color-mix(in oklab, var(--color-background) 12.5%, transparent) 73%,
+      color-mix(in oklab, var(--color-background) 7.5%, transparent) 80.2%,
+      color-mix(in oklab, var(--color-background) 4.3%, transparent) 86.1%,
+      color-mix(in oklab, var(--color-background) 2%, transparent) 91%,
+      transparent
+    );
+  }
+</style>

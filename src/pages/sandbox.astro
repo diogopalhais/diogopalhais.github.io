@@ -1,0 +1,268 @@
+---
+/**
+ * The sandbox: pieces of this site to take for your own (data/sandbox.ts). Each is a few
+ * words, the piece itself as it is on the site (nothing to set), and a button that copies a
+ * prompt to give a coding agent, to build your own from it.
+ */
+import BaseLayout from '@layouts/BaseLayout.astro';
+import SectionLid from '@components/SectionLid.astro';
+import SheetSection from '@components/sheet/SheetSection.astro';
+import Sheet from '@components/sheet/Sheet.astro';
+import ContentContainer from '@components/ContentContainer.astro';
+import Crates, { type ShelfCrate } from '@components/sandbox/Crates.astro';
+import Lighthouse from '@components/sandbox/Lighthouse.astro';
+import ProjectPoster from '@components/poster/ProjectPoster.jsx';
+import { posters } from '@/data/posters';
+import { posterScreen } from '@lib/poster-screens';
+import { DEFAULT_SKY, skyFolder } from '@/data/sky-themes';
+import Scrapbook from '@components/scrapbook/Scrapbook.jsx';
+import { scrapbookDemo } from '@/data/scrapbook-demo';
+import scrapbookShapes from '@/data/scrapbook-images.json';
+import { experiments } from '@/data/sandbox';
+
+// The crate: one, as on the homepage, its own id so its view-transition names never meet
+// the homepage's crates
+const crate: ShelfCrate = {
+  id: 'sandbox-crate',
+  label: 'sandbox',
+  description: 'take one',
+  tilt: -2,
+  href: '#crate',
+  image: 'web3',
+  hue: 'cobalt',
+  spot: [50, 76],
+};
+
+// The poster: Seen's, as on the work page but without its words (the device on its wall),
+// its screen sized for how big the frame draws it
+const seen = { ...posters.find((poster) => poster.slug === 'seen')!, text: false as const };
+const phone = await posterScreen('seen-iphone.jpg', 720);
+
+// The lighthouse's clouds: the sky's right-hand bank, in the theme the visitor picked (the
+// theme swaps any picture marked data-sky-bank)
+const bank = { side: 'right', width: 760 };
+const clouds = skyFolder(DEFAULT_SKY);
+---
+
+<BaseLayout
+  title="sandbox"
+  description="Pieces of this site to take for your own: the crate, the scrapbook, the poster maker and the lighthouse, each with a prompt to give your coding agent."
+>
+  <Sheet>
+    <ContentContainer>
+      <SectionLid />
+    </ContentContainer>
+
+    {
+      experiments.map((experiment) => (
+        <SheetSection title={experiment.title} id={experiment.slug} class="piece">
+          <p class="piece__text">{experiment.text}</p>
+
+          <div class:list={['piece__example', `piece__example--${experiment.slug}`]}>
+            {experiment.slug === 'crate' && <Crates stacks={[{ offset: [0], crates: [crate] }]} label="A crate" />}
+            {experiment.slug === 'poster' && (
+              <div class="piece__poster poster-fit" data-poster-area>
+                <ProjectPoster poster={seen} phone={phone} />
+              </div>
+            )}
+            {experiment.slug === 'scrapbook' && (
+              <div class="piece__book">
+                <Scrapbook client:visible volume={scrapbookDemo} shapes={scrapbookShapes} plain embedded />
+              </div>
+            )}
+            {experiment.slug === 'lighthouse' && (
+              <div class="piece__sky">
+                <div class="piece__bank">
+                  <Lighthouse class="piece__lighthouse" label="The lighthouse: click it" />
+                  <img
+                    data-sky-bank={bank.side}
+                    data-sky-width={bank.width}
+                    src={`${clouds}${bank.side}-${bank.width}.webp`}
+                    srcset={`${clouds}${bank.side}-${bank.width}.webp ${bank.width}w, ${clouds}${bank.side}-${bank.width * 2}.webp ${bank.width * 2}w`}
+                    sizes="(width >= 640px) 500px, 78vw"
+                    alt=""
+                    width={bank.width}
+                    height="640"
+                    decoding="async"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div class="piece__actions">
+            <button type="button" class="grain-button piece__copy" data-copy-prompt={experiment.prompt}>
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+                <path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" />
+              </svg>
+              <span data-copy-label>Copy prompt</span>
+            </button>
+          </div>
+        </SheetSection>
+      ))
+    }
+    {/* Says when a prompt is copied, for screen readers */}
+    <p class="sr-only" aria-live="polite" data-copy-status></p>
+  </Sheet>
+</BaseLayout>
+
+<script>
+  import { attachPosterTilt } from '@lib/poster-tilt';
+
+  function initSandbox() {
+    // The poster's layers follow the cursor, as on the work page
+    document.querySelectorAll<HTMLElement>('[data-poster-area]:not([data-bound])').forEach((area) => {
+      area.dataset.bound = '';
+      const poster = area.querySelector<HTMLElement>('[data-poster]');
+      if (poster) attachPosterTilt(area, poster);
+    });
+
+    // Copy a prompt: the button says so for two seconds
+    const status = document.querySelector<HTMLElement>('[data-copy-status]');
+    document.querySelectorAll<HTMLButtonElement>('[data-copy-prompt]:not([data-bound])').forEach((button) => {
+      button.dataset.bound = '';
+      const label = button.querySelector<HTMLElement>('[data-copy-label]')!;
+      let timer = 0;
+      button.addEventListener('click', async () => {
+        let copied = true;
+        try {
+          await navigator.clipboard.writeText(button.dataset.copyPrompt ?? '');
+        } catch {
+          copied = false;
+        }
+        label.textContent = copied ? 'Copied' : 'Couldn’t copy';
+        if (status) status.textContent = copied ? 'Prompt copied' : 'The prompt couldn’t be copied';
+        clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          label.textContent = 'Copy prompt';
+          if (status) status.textContent = '';
+        }, 2000);
+      });
+    });
+  }
+
+  initSandbox();
+  document.addEventListener('astro:page-load', initSandbox);
+</script>
+
+<style>
+  /* A piece: its words, then the piece itself in a panel, then the button */
+  .piece :global(.sheet-section__body) {
+    display: grid;
+    gap: 20px;
+  }
+
+  .piece__text {
+    max-width: var(--container-reading);
+    font-size: 16px;
+    line-height: 26px;
+    color: var(--color-muted-foreground);
+    text-wrap: pretty;
+  }
+
+  /* The panel the piece is shown in: the card colour at half strength, as the work page's */
+  .piece__example {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 22rem;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    background: color-mix(in srgb, var(--color-card) 50%, transparent);
+  }
+
+  /* One crate, at about the size it is on the homepage */
+  .piece__example--crate {
+    padding: 32px 24px;
+  }
+
+  .piece__example--crate :global(.crates__floor) {
+    grid-template-columns: minmax(0, 20rem);
+    justify-content: center;
+  }
+
+  .piece__example--crate :global(.crates) {
+    width: 100%;
+  }
+
+  /* The poster fills its frame by its width (poster-fit, in poster.css) */
+  .piece__example--poster {
+    padding: 32px 24px;
+  }
+
+  .piece__poster {
+    width: min(100%, 20rem);
+    overflow: hidden;
+    border-radius: 12px;
+  }
+
+  /* The lighthouse: a patch of the sky, the clouds' right-hand bank in its corner (flush
+     with its edge, as it is with the screen's), the tower behind it */
+  .piece__example--lighthouse {
+    place-items: end end;
+    background: var(--sky);
+  }
+
+  .piece__sky {
+    width: min(78%, 500px);
+  }
+
+  .piece__bank {
+    position: relative;
+    translate: 0 18%;
+  }
+
+  .piece__bank img {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  /* Its lamp and gallery over the clouds, its foot in them; as it stood on the homepage */
+  .piece__bank :global(.piece__lighthouse) {
+    left: 42.5%;
+    top: 41%;
+    width: max(6.5%, 16px);
+    translate: 0 25%;
+  }
+
+  /* The scrapbook: a demo book of two chapters, on the sky as on the homepage, as tall as its
+     panel */
+  .piece__example--scrapbook {
+    display: block;
+    background: var(--sky);
+  }
+
+  .piece__book {
+    width: 100%;
+    height: clamp(26rem, 70svh, 36rem);
+    padding-top: 16px;
+  }
+
+  /* (the island it's drawn in passes the room on) */
+  .piece__book > :global(astro-island) {
+    display: block;
+    height: 100%;
+  }
+
+  .piece__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    font-size: 14px;
+  }
+
+  .piece__copy svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+</style>

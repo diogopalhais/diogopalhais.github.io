@@ -1,0 +1,49 @@
+---
+/**
+ * Dev only: a Windows project's window open on its Windows desktop (WindowsDesktop), at the
+ * screen's own size, 1366×768, for scripts/photograph to save at 2x and put on the Windows
+ * laptop's screen:
+ *
+ *   /dev/desktop/easy2rec
+ *
+ * Every poster in data/posters.ts with `os: 'windows'` has one.
+ */
+import WindowsDesktop from '@components/mockup/WindowsDesktop.astro';
+import { posters, type PosterConfig } from '@/data/posters';
+import { posterScreen } from '@lib/poster-screens';
+
+export function getStaticPaths() {
+  return import.meta.env.DEV ? posters.filter((poster) => poster.os === 'windows').map((poster) => ({ params: { slug: poster.slug }, props: { poster } })) : [];
+}
+
+const { poster } = Astro.props as { poster: PosterConfig };
+// The window at its full size: the desktop shows it 1:1
+const window = await posterScreen(poster.laptop);
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>{poster.title}: Windows desktop</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #000;
+      }
+
+      .screen {
+        position: relative;
+        width: 1366px;
+        height: 768px;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="screen" data-screen>
+      {window && <WindowsDesktop window={window} />}
+    </div>
+  </body>
+</html>

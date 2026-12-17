@@ -1,0 +1,197 @@
+---
+/**
+ * The sky's themes (data/sky-themes.ts), in a panel: an easter egg, opened from the sky (a
+ * sparkle on the clouds, or a long press or double click on them: GrainSky's
+ * grain-sky:open-themes event, with where it happened), where it was opened, with focus on
+ * the theme showing. Just the list, no words over it (its name, for screen readers, is its
+ * aria-label). Each theme
+ * is a row: three dots of its clouds' colours and its name, the one showing lit and ticked. A
+ * pick swaps the clouds at once (GrainSky's grain-sky:theme event) and is kept in this browser;
+ * the panel stays open, to compare.
+ */
+import { skyThemes } from '@/data/sky-themes';
+import { GlassCard } from '@components/liquid-glass/glass-card';
+---
+
+<section id="sky-panel" class="sky-panel sky-pop" popover aria-label="Pick a sky">
+  <GlassCard client:idle tint={0.28} blur={2} className="sky-pop__glass sky-panel__glass">
+  <ul class="sky-panel__list">
+    {
+      skyThemes.map((theme) => (
+        <li>
+          <button type="button" class="sky-panel__theme" data-sky-pick={theme.id} aria-pressed="false">
+            <span class="sky-panel__swatch" aria-hidden="true">
+              {theme.swatch.map((colour) => (
+                <span style={`background: ${colour}`} />
+              ))}
+            </span>
+            {theme.name}
+            <svg class="sky-panel__tick" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </li>
+      ))
+    }
+  </ul>
+  </GlassCard>
+</section>
+
+<script>
+  // Marks the theme showing, and asks the sky for the one picked
+  function initSkyPanel() {
+    const panel = document.querySelector<HTMLElement>('#sky-panel');
+    if (!panel || panel.dataset.bound) return;
+    panel.dataset.bound = 'true';
+    const mark = () =>
+      panel.querySelectorAll<HTMLElement>('[data-sky-pick]').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.skyPick === document.documentElement.dataset.skyTheme));
+      });
+    panel.addEventListener('click', (event) => {
+      const button = (event.target as Element).closest<HTMLElement>('[data-sky-pick]');
+      if (!button) return;
+      document.dispatchEvent(new CustomEvent('grain-sky:theme', { detail: button.dataset.skyPick }));
+      mark();
+    });
+    panel.addEventListener('toggle', mark);
+    mark();
+  }
+
+  // Opened from the sky, at the spot it was opened from: above it where there's room (the
+  // clouds are low), else below, kept inside the window; focus on the theme showing, so a
+  // keyboard lands in it
+  const GAP = 12;
+  const EDGE = 16;
+  document.addEventListener('grain-sky:open-themes', (event) => {
+    const panel = document.querySelector<HTMLElement>('#sky-panel');
+    if (!panel || panel.matches(':popover-open')) return;
+    const { x, y } = (event as CustomEvent<{ x: number; y: number }>).detail ?? { x: innerWidth / 2, y: innerHeight / 2 };
+    panel.style.inset = 'auto';
+    panel.showPopover();
+    const { width, height } = panel.getBoundingClientRect();
+    const left = Math.min(Math.max(EDGE, x - width / 2), innerWidth - width - EDGE);
+    const above = y - GAP - height;
+    const top = above >= EDGE ? above : Math.min(y + GAP, innerHeight - height - EDGE);
+    panel.style.left = `${Math.round(left)}px`;
+    panel.style.top = `${Math.round(Math.max(EDGE, top))}px`;
+    panel.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  });
+
+  initSkyPanel();
+  document.addEventListener('astro:page-load', initSkyPanel);
+</script>
+
+<style>
+  /* ---------- The panel: below the buttons, slides and fades in (as the Now panel) ---------- */
+  .sky-panel {
+    position: fixed;
+    inset: 72px 16px auto auto;
+    width: min(260px, calc(100vw - 32px));
+    max-height: calc(100dvh - 88px);
+    margin: 0;
+    /* Its surface: the liquid glass inside it (.sky-pop, global.css) */
+    opacity: 0;
+    translate: 0 -8px;
+    transition:
+      opacity 200ms var(--ease-out),
+      translate 200ms var(--ease-out),
+      display 200ms allow-discrete,
+      overlay 200ms allow-discrete;
+  }
+
+  @media (width >= 700px) {
+    .sky-panel {
+      /* At the right edge of the homepage's container (680px, centred), or the window's */
+      inset: 80px max(24px, calc((100vw - 680px) / 2)) auto auto;
+    }
+  }
+
+  .sky-panel :global(.sky-panel__glass) {
+    padding: 8px;
+  }
+
+  .sky-panel:popover-open {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  @starting-style {
+    .sky-panel:popover-open {
+      opacity: 0;
+      translate: 0 -8px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sky-panel {
+      translate: 0 0;
+    }
+  }
+
+  /* ---------- A theme: its colours and name, the one showing lit ---------- */
+  .sky-panel__theme {
+    display: flex;
+    width: 100%;
+    min-height: 40px;
+    align-items: center;
+    gap: 12px;
+    padding: 0 8px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 500;
+    text-align: start;
+    color: var(--color-muted-foreground);
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 150ms var(--ease-out),
+      color 150ms var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .sky-panel__theme:hover {
+      background: rgb(255 255 255 / 0.05);
+      color: var(--color-foreground);
+    }
+  }
+
+  .sky-panel__theme[aria-pressed='true'] {
+    background: rgb(255 255 255 / 0.08);
+    color: var(--color-foreground);
+  }
+
+  /* The one showing is ticked at the row's end, as well as lit */
+  .sky-panel__tick {
+    width: 16px;
+    height: 16px;
+    margin-inline-start: auto;
+    flex: none;
+    opacity: 0;
+    transition: opacity 150ms var(--ease-out);
+  }
+
+  .sky-panel__theme[aria-pressed='true'] .sky-panel__tick {
+    opacity: 1;
+  }
+
+  .sky-panel__theme:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: -2px;
+  }
+
+  /* Three overlapping dots, each ringed in the sky's colour */
+  .sky-panel__swatch {
+    display: flex;
+    flex: none;
+  }
+
+  .sky-panel__swatch span {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--sky);
+  }
+
+  .sky-panel__swatch span + span {
+    margin-left: -5px;
+  }
+</style>

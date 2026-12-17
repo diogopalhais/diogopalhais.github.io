@@ -1,0 +1,40 @@
+---
+/**
+ * The bar over every page but the homepage: a breadcrumb in the reading column, from my
+ * photo (home) through the section a nested page belongs to, to this page. A quiet
+ * 64px line, as on the project pages.
+ */
+export interface Props {
+  /** The section a nested page belongs to, between home and this page */
+  parent?: { href: string; label: string };
+  /** This page's name */
+  current?: string;
+  /** On the wide column, for a page whose content runs across it (a project's) */
+  wide?: boolean;
+}
+
+const { parent, current, wide = false } = Astro.props;
+const home = import.meta.env.BASE_URL;
+---
+
+<header class:list={['topbar column', wide && 'column--wide']}>
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a class="crumbs__home" href={home} aria-label="Diogo Palhais, home"><img src="/images/profile-96.webp" alt="" width="24" height="24" decoding="async" /></a>
+    {
+      parent && (
+        <>
+          <span aria-hidden="true">/</span>
+          <a href={parent.href}>{parent.label}</a>
+        </>
+      )
+    }
+    {
+      current && (
+        <>
+          <span aria-hidden="true">/</span>
+          <span class="crumbs__current" aria-current="page">{current}</span>
+        </>
+      )
+    }
+  </nav>
+</header>

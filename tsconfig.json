@@ -1,5 +1,7 @@
 {
   "extends": "astro/tsconfigs/strict",
+  "include": [".astro/types.d.ts", "**/*"],
+  "exclude": ["dist", "public/v1"],
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
@@ -9,7 +11,6 @@
       "@lib/*": ["src/lib/*"],
       "@content/*": ["src/content/*"]
     },
-    "strictNullChecks": true,
-    "noUncheckedIndexedAccess": true
+    "strictNullChecks": true
   }
 }

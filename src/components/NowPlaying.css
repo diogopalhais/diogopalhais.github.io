@@ -1,0 +1,154 @@
+/*
+ * What's playing (NowPlaying.jsx): one line under the weather line, a size down from it and
+ * dimmer: white, faded into the sky (46% of it), a quiet aside until the pointer is on it,
+ * then bright.
+ * The song in the round bold, as the place is; the artist in Allo Medium, as the time is;
+ * after them, at the far end, the album's cover as a record turning, grey and faint (colour
+ * under the pointer), so it doesn't compete with the weather icon above.
+ */
+.playing {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  /* As wide as the page allows (its 20px margins), up to 480px, before a name is cut short */
+  max-width: min(calc(100vw - 40px), 480px);
+  font-family: var(--font-title);
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: color-mix(in oklab, #fff 46%, var(--sky));
+  text-decoration: none;
+  transition: color 150ms ease-out;
+  animation: playing-in 320ms var(--ease-out, ease-out) backwards;
+}
+
+/* Only when the line runs out of room does a name end in an ellipsis: the artist's shrinks
+   faster than the song's (no cap of its own: the line's width comes from its words, so a share
+   of it would cut a name that fits) */
+.playing__title,
+.playing__by {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.playing__title {
+  flex: 0 1 auto;
+}
+
+.playing__by {
+  flex: 0 2 auto;
+  font-family: 'Allo', var(--font-title);
+  font-weight: 500;
+}
+
+.playing:hover {
+  color: color-mix(in oklab, #fff 85%, var(--sky));
+}
+
+.playing:hover .playing__title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+
+.playing:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* The record: black vinyl, the cover pressed in round with a hole at its centre, turning
+   slowly (once every 8 seconds) under a few grooves and a sheen that stay still */
+/* The record and the logo on its edge, grey and faint until the pointer is on the line */
+.playing__cover {
+  position: relative;
+  flex: none;
+  margin-inline-start: 2px;
+  opacity: 0.5;
+  filter: grayscale(1);
+  transition:
+    opacity 200ms ease-out,
+    filter 200ms ease-out;
+}
+
+.playing:hover .playing__cover,
+.playing:focus-visible .playing__cover {
+  opacity: 1;
+  filter: none;
+}
+
+.playing__record {
+  position: relative;
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  mask: radial-gradient(circle, transparent 0 9%, #000 10%);
+}
+
+.playing__disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  /* (a lighter rim, so a record with no cover still shows on the dark sky) */
+  background: radial-gradient(circle, #2a2a2a 0 18%, #111 19% 86%, #3b3b3b 92% 100%);
+  animation: playing-turn 8s linear infinite;
+}
+
+.playing__disc img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* The grooves and the light across them, still: the cover turning under them reads as a record playing */
+.playing__record::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, transparent 0 1.5px, rgb(0 0 0 / 0.16) 1.5px 2px),
+    conic-gradient(from 30deg, transparent 0 15%, rgb(255 255 255 / 0.22) 22%, transparent 30% 65%, rgb(255 255 255 / 0.14) 72%, transparent 80%);
+}
+
+/* Spotify's logo, small, on the record's lower right edge: on a ring of the sky so it stands
+   clear of the cover (outside the record, whose hole would cut it) */
+.playing__spotify {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #000;
+  box-shadow: 0 0 0 1.5px var(--sky);
+}
+
+@keyframes playing-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes playing-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playing {
+    animation: none;
+  }
+
+  .playing__disc {
+    animation: none;
+  }
+}

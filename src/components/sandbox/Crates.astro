@@ -1,0 +1,192 @@
+---
+/**
+ * Stacked storage crates, each with a hand-written sticker. The crates are images
+ * pre-rendered from the 3D crate (scripts/render-crates.mjs), so they get its light,
+ * corner shading and real slot holes without any WebGL on the page. Every crate links to
+ * its section's page: Astro's view transitions carry the sticker's paper and lines of
+ * writing up to become that page's title. The back button plays it in reverse.
+ */
+import CrateSticker, { type StickerData } from './CrateSticker.astro';
+
+export interface ShelfCrate extends StickerData {
+  href: string;
+  /** Pre-rendered crate image (public/images/crates/<image>.webp) */
+  image: string;
+  hue: string;
+  colour?: string;
+  /** Sticker centre, as % of the crate */
+  spot: [number, number];
+}
+
+export interface Stack {
+  /** Horizontal nudge per level, px: real stacks never line up perfectly */
+  offset: number[];
+  /** Bottom crate first */
+  crates: ShelfCrate[];
+}
+
+interface Props {
+  stacks: Stack[];
+  /** Short name for the list, read out to screen readers */
+  label?: string;
+}
+
+const { stacks, label = 'Crates' } = Astro.props;
+
+// The printed render, in two sizes
+const picture = (image: string) => ({
+  src: `/images/crates/600/${image}.webp`,
+  srcset: `/images/crates/600/${image}.webp 600w, /images/crates/${image}.webp 1200w`,
+  sizes: '(width >= 640px) 300px, 43vw',
+  width: 1200,
+  height: 630,
+});
+
+---
+
+<nav class="crates" aria-label={label}>
+  <div class="crates__floor">
+    {stacks.map((stack) => (
+      <div class="crates__stack">
+        {stack.crates.map((crate, level) => (
+          <a
+            href={crate.href}
+            class="crate"
+            data-crate={crate.id}
+            data-level={level}
+            data-top={level === stack.crates.length - 1 ? 'true' : undefined}
+            data-hue={crate.hue}
+            style={`--crate: ${crate.colour ?? 'transparent'}; --nudge: ${stack.offset[level]}px; z-index: ${level + 1}`}
+            aria-label={`${crate.label}: ${crate.description}`}
+          >
+            <span
+              class="crate__body"
+              style="view-transition-class: crate-shell"
+              transition:name={`crate-${crate.id}`}
+              transition:animate="initial"
+            >
+              <img class="crate__render" {...picture(crate.image)} alt="" loading="lazy" decoding="async" draggable="false" />
+              <CrateSticker
+                crate={crate}
+                class="crate__sticker"
+                style={`--label-x: ${crate.spot[0]}%; --label-y: ${crate.spot[1]}%`}
+              />
+            </span>
+          </a>
+        ))}
+      </div>
+    ))}
+  </div>
+</nav>
+
+<style>
+  @reference "../../styles/global.css";
+
+  /* ---------- Floor and stacks ---------- */
+  .crates__floor {
+    @apply relative mx-auto grid max-w-2xl grid-cols-2 items-end gap-4 pb-3 sm:gap-6;
+  }
+
+  .crates__stack {
+    @apply flex flex-col-reverse;
+  }
+
+  /* ---------- Crate ---------- */
+  .crate {
+    @apply relative block w-full cursor-pointer;
+    transform-origin: 50% 100%;
+    aspect-ratio: 400 / 210;
+    translate: var(--nudge) 0;
+    transition:
+      translate var(--duration-enter) var(--ease-card),
+      scale var(--duration-fast) var(--ease-smooth),
+      filter var(--duration-enter) var(--ease-smooth);
+  }
+
+  /* Each crate's base nests over the rim of the one below it */
+  .crate:not([data-level='0']) {
+    @apply -mb-[12.5%];
+  }
+
+  /* Shadow it casts onto the crate (or floor) it rests on */
+  .crate::after {
+    content: '';
+    @apply pointer-events-none absolute right-[4%] -bottom-[4%] left-[4%] h-[10%] -z-10;
+    background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(0, 0, 0, 0.55), transparent 75%);
+    transition:
+      opacity var(--duration-card) var(--ease-smooth),
+      scale var(--duration-card) var(--ease-card);
+  }
+
+  /* Stacked crates barely move: the top one rises a touch, the rest just catch the light */
+  .crate[data-top]:hover {
+    translate: var(--nudge) -2px;
+  }
+
+  .crate[data-top]:hover::after {
+    opacity: 0.75;
+  }
+
+  .crate:not([data-top]):hover {
+    filter: brightness(1.04);
+  }
+
+  /* A little jiggle on hover, rocking on its base like a loose crate in a stack */
+  .crate:hover {
+    animation: crate-jiggle 0.5s var(--ease-card);
+  }
+
+  /* Crates lower down are pinned by the weight above, so they rock less */
+  .crate:not([data-top]):hover {
+    --jiggle: 0.2deg;
+  }
+
+  @keyframes crate-jiggle {
+    0% { rotate: 0deg; }
+    20% { rotate: calc(var(--jiggle, 0.4deg) * -1); }
+    45% { rotate: var(--jiggle, 0.4deg); }
+    70% { rotate: calc(var(--jiggle, 0.4deg) * -0.4); }
+    100% { rotate: 0deg; }
+  }
+
+  .crate:active {
+    scale: 0.995 0.99;
+  }
+
+  .crate:focus-visible {
+    @apply rounded-sm;
+  }
+
+  .crate__body {
+    @apply absolute inset-0 block;
+    filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.25));
+  }
+
+  .crate__render {
+    @apply pointer-events-none block h-full w-full object-contain select-none;
+  }
+
+  /* Sticker sits where it was slapped on the base band (global: it's the child component's root) */
+  .crate :global(.crate__sticker) {
+    position: absolute;
+    left: var(--label-x, 54%);
+    top: var(--label-y, 81%);
+    translate: -50% -50%;
+    font-size: clamp(0.7rem, 2vw, 0.95rem);
+  }
+
+  /* On a phone the note would be too small to read: the name says enough */
+  @media (max-width: 639px) {
+    .crate :global(.crate__sticker .sticker__desc) {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .crate,
+    .crate:hover {
+      animation: none;
+      transition: none;
+    }
+  }
+</style>

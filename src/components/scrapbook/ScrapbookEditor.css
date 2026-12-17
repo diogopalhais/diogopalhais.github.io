@@ -1,0 +1,479 @@
+/* The scrapbook's editor, in dev only (ScrapbookEditor.jsx) */
+
+/* While editing, the book's own cursors (turn forward, turn back, link) give way: a thing
+   moves, the paper does nothing */
+.scrapbook__stage[data-sbe],
+.scrapbook__stage[data-sbe] * {
+  cursor: default !important;
+}
+
+.scrapbook__stage[data-sbe] [data-edit],
+.scrapbook__stage[data-sbe] [data-edit] * {
+  cursor: move !important;
+}
+
+.scrapbook__stage[data-sbe] .scrapbook__tab,
+.scrapbook__stage[data-sbe] .scrapbook__tab * {
+  cursor: pointer !important;
+}
+
+/* A faint line round everything that can be picked */
+.scrapbook__stage[data-sbe] .scrapbook__face[data-current] [data-edit] {
+  outline: 1px dashed rgb(36 83 214 / 0.35);
+  outline-offset: 2px;
+}
+
+/* The picked thing: a box over it at its tilt, a handle at its corner to size it and one
+   over it to tilt it */
+.sbe-box {
+  position: absolute;
+  z-index: 50;
+  box-sizing: border-box;
+  border: 1.5px solid #2453d6;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.sbe-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #2453d6;
+  border-radius: 50%;
+  background: #fff;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+
+.scrapbook__stage[data-sbe] .sbe-handle--size {
+  right: -7px;
+  bottom: -7px;
+  cursor: nwse-resize !important;
+}
+
+.scrapbook__stage[data-sbe] .sbe-handle--turn {
+  left: calc(50% - 6px);
+  top: -26px;
+  cursor: grab !important;
+}
+
+/* The stalk from the box to the tilt handle */
+.sbe-handle--turn::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 10px;
+  width: 1.5px;
+  height: 14px;
+  background: #2453d6;
+}
+
+/* ---------- the panel ---------- */
+
+.sbe-panel {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  display: grid;
+  gap: 10px;
+  width: 300px;
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 12px;
+  background: rgb(18 18 24 / 0.94);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  color: #ededed;
+  font: 13px/1.4 var(--font-sans, system-ui);
+}
+
+.sbe-panel p {
+  margin: 0;
+}
+
+.sbe-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sbe-head span,
+.sbe-hint,
+.sbe-what span {
+  color: #a1a1aa;
+}
+
+.sbe-what {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px !important;
+  font-weight: 600;
+}
+
+.sbe-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sbe-field {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+  color: #a1a1aa;
+}
+
+.sbe-field[data-wide] {
+  grid-column: 1 / -1;
+}
+
+.sbe-field input,
+.sbe-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.06);
+  color: #ededed;
+  font: inherit;
+  font-size: 12px;
+  resize: vertical;
+}
+
+.sbe-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sbe-picked .sbe-row {
+  margin-top: 8px;
+}
+
+.sbe-add > span {
+  color: #a1a1aa;
+}
+
+.sbe-foot {
+  justify-content: flex-end;
+  padding-top: 10px;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+}
+
+.sbe-panel button {
+  padding: 4px 9px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.06);
+  color: #ededed;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sbe-panel button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.sbe-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sbe-panel button[data-main] {
+  border-color: #2453d6;
+  background: #2453d6;
+}
+
+.sbe-panel button[data-danger] {
+  color: #ff8a80;
+}
+
+.sbe-panel button:focus-visible,
+.sbe-field input:focus-visible,
+.sbe-field textarea:focus-visible {
+  outline: 2px solid #6b8cff;
+  outline-offset: 1px;
+}
+
+.sbe-status {
+  color: #a1a1aa;
+}
+
+/* ---------- colours ---------- */
+
+.sbe-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sbe-panel .sbe-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 50%;
+}
+
+.sbe-panel .sbe-swatch[aria-pressed='true'] {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Any colour: the system's picker, as a swatch with a rainbow ring */
+.sbe-swatch--any {
+  box-sizing: border-box;
+  background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.sbe-swatch--any::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+
+.sbe-swatch--any::-webkit-color-swatch {
+  border: none;
+  border-radius: 50%;
+}
+
+/* ---------- the library ---------- */
+
+.sbe-library {
+  position: fixed;
+  left: 328px;
+  bottom: 16px;
+  z-index: 1000;
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  gap: 8px;
+  width: min(460px, calc(100vw - 344px));
+  height: min(560px, calc(100vh - 32px));
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 12px;
+  background: rgb(18 18 24 / 0.96);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  color: #ededed;
+  font: 13px/1.4 var(--font-sans, system-ui);
+}
+
+.sbe-library button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sbe-library__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sbe-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.sbe-tabs button {
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  font-size: 12px;
+}
+
+.sbe-tabs button span {
+  color: #a1a1aa;
+}
+
+.sbe-tabs button[aria-selected='true'] {
+  border-color: rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.1);
+}
+
+.sbe-close {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-size: 18px !important;
+  line-height: 1;
+}
+
+.sbe-close:hover,
+.sbe-tabs button:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.sbe-search {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.06);
+  color: #ededed;
+  font: inherit;
+}
+
+.sbe-note {
+  margin: 0;
+  color: #a1a1aa;
+  font-size: 12px;
+}
+
+.sbe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.sbe-thing {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.04);
+  text-align: left;
+}
+
+.sbe-thing:hover {
+  border-color: #2453d6;
+  background: rgb(36 83 214 / 0.15);
+}
+
+.sbe-thing__picture {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  /* A light ground, as the paper the pictures go on */
+  background: #ece6d8;
+  overflow: hidden;
+}
+
+.sbe-thing__picture img,
+.sbe-thing__picture svg {
+  max-width: 86%;
+  max-height: 86%;
+  object-fit: contain;
+}
+
+.sbe-thing__picture svg {
+  width: 56%;
+  height: 56%;
+}
+
+.sbe-thing__name {
+  overflow: hidden;
+  font-size: 11px;
+  color: #c4c4cc;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sbe-library button:focus-visible,
+.sbe-search:focus-visible {
+  outline: 2px solid #6b8cff;
+  outline-offset: 1px;
+}
+
+/* ---------- uploading ---------- */
+
+.sbe-library__find {
+  display: flex;
+  gap: 6px;
+}
+
+.sbe-library .sbe-upload {
+  flex: none;
+  padding: 4px 12px;
+  border: 1px solid #2453d6;
+  border-radius: 6px;
+  background: #2453d6;
+  font-size: 12px;
+}
+
+.sbe-library .sbe-upload:hover {
+  background: #2f61ea;
+}
+
+/* A file held over the library: it takes it */
+.sbe-library[data-over] {
+  border-color: #6b8cff;
+  box-shadow:
+    0 0 0 3px rgb(107 140 255 / 0.35),
+    0 12px 32px rgb(0 0 0 / 0.45);
+}
+
+/* ---------- a picture's label ---------- */
+
+/* The six places (three over the picture, three under it), then how far it's moved */
+.sbe-places {
+  display: grid;
+  grid-template-columns: repeat(3, 26px) 1fr 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: end;
+  gap: 4px 6px;
+}
+
+.sbe-panel .sbe-places > button:not(.sbe-reset) {
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  font-size: 13px;
+}
+
+.sbe-panel .sbe-places > button[aria-pressed='true'] {
+  border-color: #6b8cff;
+  background: rgb(107 140 255 / 0.25);
+}
+
+.sbe-places > .sbe-field {
+  grid-row: 1 / 3;
+}
+
+.sbe-places > .sbe-field:nth-of-type(1) {
+  grid-column: 4;
+}
+
+.sbe-places > .sbe-field:nth-of-type(2) {
+  grid-column: 5;
+}
+
+.sbe-panel .sbe-places > .sbe-reset {
+  grid-column: 6;
+  grid-row: 1 / 3;
+  align-self: end;
+}
+
+.sbe-field input[type='text'] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.06);
+  color: #ededed;
+  font: inherit;
+  font-size: 12px;
+}
+
+/* While editing, a picture's label shows it can be held */
+.scrapbook__stage[data-sbe] .scrapbook__face[data-current] .sbi-caption {
+  outline: 1px dashed rgb(36 83 214 / 0.35);
+  outline-offset: 1px;
+}

@@ -1,0 +1,27 @@
+/* The homepage's bubble button (BubbleButton.tsx): in the site's medium weight (the only bold
+   weight it loads) */
+.hero-bubbles__button {
+  font-weight: 500;
+}
+
+/* Its look in the page: a size up from the site's small text */
+.bubble-cta {
+  display: inline-flex;
+  font-size: 16px;
+  color: var(--color-foreground);
+}
+
+.bubble-cta__arrow {
+  flex: none;
+  transition: translate 150ms cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+@media (hover: hover) {
+  .bubble-cta__button:hover .bubble-cta__arrow {
+    translate: 2px 0;
+  }
+
+  .bubble-cta__button:hover .bubble-cta__arrow--back {
+    translate: -2px 0;
+  }
+}

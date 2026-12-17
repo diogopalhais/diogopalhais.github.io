@@ -1,0 +1,27 @@
+---
+/**
+ * A section of a page (as on /work), set like the homepage's: its title as a felt-tip
+ * heading, on its own, what goes in the "aside" slot under it, then its content. A spread
+ * section takes the wide column (a row of covers or cards).
+ */
+interface Props {
+  title: string;
+  /** Content runs across the wide column */
+  spread?: boolean;
+  id?: string;
+  class?: string;
+}
+
+const { title, spread = false, id, class: className } = Astro.props;
+const titleId = `${id ?? title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-title`;
+---
+
+<section class:list={['sheet-section column', spread && 'column--wide', className]} id={id} aria-labelledby={titleId}>
+  <header class="sheet-section__head">
+    <h2 class="heading-rule" id={titleId}>{title}</h2>
+    {Astro.slots.has('aside') && <div class="sheet-section__aside"><slot name="aside" /></div>}
+  </header>
+  <div class="sheet-section__body">
+    <slot />
+  </div>
+</section>

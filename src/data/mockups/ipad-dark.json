@@ -1,0 +1,29 @@
+{
+  "photo": {
+    "width": 1600,
+    "height": 1070
+  },
+  "screen": {
+    "width": 1210,
+    "height": 834,
+    "radius": 18
+  },
+  "corners": {
+    "topLeft": [
+      201.9,
+      531.9
+    ],
+    "topRight": [
+      950.6,
+      104.7
+    ],
+    "bottomRight": [
+      1379.9,
+      460.2
+    ],
+    "bottomLeft": [
+      616.2,
+      939.3
+    ]
+  }
+}

@@ -1,0 +1,183 @@
+---
+/**
+ * A photo of a device (an iPhone, an iPad, a MacBook, a monitor, an iMac or a Studio Display) with any screenshot on its screen. The
+ * photo's screen was found and blacked out once (scripts/prepare-mockup.mjs, which saves
+ * where its corners are); here the screenshot is laid onto those corners in perspective, a
+ * CSS matrix3d, with the screen's corners, the iPhone's Dynamic Island or the MacBook's
+ * notch over it and a faint sheen of glass. The whole photo scales to its box, so the screenshot stays sharp at any
+ * size.
+ */
+import { getImage } from 'astro:assets';
+import iphoneBlank from '@/assets/mockups/iphone-blank.png';
+import iphone from '@/data/mockups/iphone.json';
+import iphoneDarkBlank from '@/assets/mockups/iphone-dark-blank.jpg';
+import iphoneDark from '@/data/mockups/iphone-dark.json';
+import macbookBlank from '@/assets/mockups/macbook-blank.jpg';
+import macbook from '@/data/mockups/macbook.json';
+import macbookDarkBlank from '@/assets/mockups/macbook-dark-blank.jpg';
+import macbookDark from '@/data/mockups/macbook-dark.json';
+import ipadBlank from '@/assets/mockups/ipad-blank.jpg';
+import ipad from '@/data/mockups/ipad.json';
+import ipadDarkBlank from '@/assets/mockups/ipad-dark-blank.jpg';
+import ipadDark from '@/data/mockups/ipad-dark.json';
+import monitorBlank from '@/assets/mockups/monitor-blank.jpg';
+import monitor from '@/data/mockups/monitor.json';
+import WindowsDesktop from './WindowsDesktop.astro';
+import MacDesktop from './MacDesktop.astro';
+import imacBlank from '@/assets/mockups/imac-blank.jpg';
+import imac from '@/data/mockups/imac.json';
+import studioDisplayBlank from '@/assets/mockups/studio-display-blank.jpg';
+import studioDisplay from '@/data/mockups/studio-display.json';
+import { homography, toMatrix3d, type Quad } from '@lib/homography';
+
+const devices = {
+  iphone: { blank: iphoneBlank, ...iphone },
+  // An iPhone lying turned on a dark cabinet
+  'iphone-dark': { blank: iphoneDarkBlank, ...iphoneDark },
+  macbook: { blank: macbookBlank, ...macbook },
+  // A MacBook Air open on a dark cabinet
+  'macbook-dark': { blank: macbookDarkBlank, ...macbookDark },
+  ipad: { blank: ipadBlank, ...ipad },
+  // The iPad lying flat, its screen off
+  'ipad-dark': { blank: ipadDarkBlank, ...ipadDark },
+  // A desktop monitor, its screen white
+  monitor: { blank: monitorBlank, ...monitor },
+  // A 24-inch iMac
+  imac: { blank: imacBlank, ...imac },
+  // A Studio Display, from below
+  'studio-display': { blank: studioDisplayBlank, ...studioDisplay },
+};
+
+interface Props {
+  /** Which photo */
+  device?: keyof typeof devices;
+  /**
+   * The screenshot's URL: the device's whole screen, upright. With `os: 'windows'`, one
+   * app's window instead, shown open on a Windows desktop (WindowsDesktop); with
+   * `os: 'macos'`, a web page, shown in a browser on a macOS desktop (MacDesktop)
+   */
+  screen: string;
+  os?: 'windows' | 'macos';
+  /** With `os: 'macos'`: the address in the browser's bar */
+  site?: string;
+  /** How wide the photo is drawn at most, in px (for its file's size) */
+  width?: number;
+  class?: string;
+}
+
+const { device = 'iphone', screen, os, site, width = 560, class: className } = Astro.props;
+const { blank, photo, screen: size, corners } = devices[device];
+// The MacBook's screen: its bottom corners square, a notch in its top edge
+const bottomRadius = 'bottomRadius' in size ? size.bottomRadius : size.radius;
+const notch = 'notch' in size ? size.notch : undefined;
+
+const transform = toMatrix3d(homography(corners as Quad), size.width, size.height);
+// Twice the width it's drawn at, for high-density screens
+const image = await getImage({ src: blank, width: Math.min(width * 2, photo.width), format: 'webp', quality: 80 });
+---
+
+<div
+  class:list={['mockup', className]}
+  style={`--photo-ratio: ${photo.width} / ${photo.height}; --photo-w: ${photo.width}px; --photo-h: ${photo.height}px; --screen-w: ${size.width}px; --screen-h: ${size.height}px; --screen-r: ${size.radius}px; --screen-rb: ${bottomRadius}px; --notch-w: ${notch?.width ?? 0}px; --notch-h: ${notch?.height ?? 0}px; --screen-at: ${transform}`}
+>
+  <img class="mockup__photo" src={image.src} alt="" width={photo.width} height={photo.height} loading="lazy" decoding="async" draggable="false" />
+  <!-- The photo's own pixels, scaled to the box: the screen is placed in them -->
+  <div class="mockup__stage" aria-hidden="true">
+    <div class="mockup__screen">
+      {
+        os === 'windows' ? (
+          <WindowsDesktop window={screen} />
+        ) : os === 'macos' ? (
+          <MacDesktop page={screen} site={site} />
+        ) : (
+          <img src={screen} alt="" loading="lazy" decoding="async" draggable="false" />
+        )
+      }
+      {device.startsWith('iphone') && <span class="mockup__island" />}
+      {notch && <span class="mockup__notch" />}
+    </div>
+  </div>
+</div>
+
+<style>
+  .mockup {
+    position: relative;
+    aspect-ratio: var(--photo-ratio);
+    container-type: inline-size;
+    overflow: hidden;
+  }
+
+  .mockup__photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* As big as the photo's pixels, shrunk to the box: the box's width over the photo's,
+     as a plain number (tan(atan2()) divides one length by another) */
+  .mockup__stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--photo-w);
+    height: var(--photo-h);
+    transform-origin: 0 0;
+    scale: tan(atan2(100cqw, var(--photo-w)));
+    pointer-events: none;
+  }
+
+  /* The screen, upright, in points, then carried onto the photo's screen */
+  .mockup__screen {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--screen-w);
+    height: var(--screen-h);
+    overflow: hidden;
+    border-radius: var(--screen-r) var(--screen-r) var(--screen-rb) var(--screen-rb);
+    background: #000;
+    transform-origin: 0 0;
+    transform: var(--screen-at);
+  }
+
+  .mockup__screen img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  /* The Dynamic Island, where an iPhone has it */
+  .mockup__island {
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    width: 126px;
+    height: 37px;
+    translate: -50% 0;
+    border-radius: 9999px;
+    background: #000;
+  }
+
+  /* The MacBook's notch, cut into the top of the screen, its bottom corners rounded */
+  .mockup__notch {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: var(--notch-w);
+    height: var(--notch-h);
+    translate: -50% 0;
+    border-radius: 0 0 10px 10px;
+    background: #000;
+  }
+
+  /* The glass over it: a little of the room's light, falling from the top left */
+  .mockup__screen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(155deg, rgb(255 255 255 / 0.08), transparent 38%, transparent 70%, rgb(0 0 0 / 0.12));
+    pointer-events: none;
+  }
+</style>

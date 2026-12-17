@@ -1,0 +1,23 @@
+---
+/**
+ * A brand's logo in front of its name (see data/brands), sized by .brand-logo in global.css.
+ * In the brand's colour, or with `mono` in the text's own colour (a row of social links).
+ */
+import type { Logo } from '@/data/brands';
+
+interface Props {
+  logo: Logo;
+  /** In the text's colour rather than the brand's */
+  mono?: boolean;
+}
+
+const { logo, mono = false } = Astro.props;
+---
+
+{
+  logo.kind === 'image' ? (
+    <img class:list={['brand-logo brand-logo--image', mono && 'brand-logo--mono']} src={logo.src} alt="" width="16" height="16" loading="lazy" decoding="async" aria-hidden="true" />
+  ) : (
+    <svg class="brand-logo" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style={`color:${mono ? 'currentColor' : logo.color}`}><path d={logo.path} fill="currentColor" /></svg>
+  )
+}

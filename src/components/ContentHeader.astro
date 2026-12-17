@@ -1,21 +1,59 @@
 ---
+import SectionLid from '@components/SectionLid.astro';
+import { sectionCrate } from '@/data/sections';
+import { formatMonth } from '@/lib/utils';
+
 interface Props {
   title: string;
-  updated?: string;
+  updated?: string | Date;
   info?: string;
+  /** For a page without a crate: the felt-tip note on its sticker, under the title */
+  note?: string;
 }
 
-const { title, updated, info } = Astro.props;
+const { title, updated, info, note } = Astro.props;
+const slug = Astro.url.pathname.split('/').filter(Boolean)[0] ?? '';
+// Sections with a crate take their heading from it; a page with a note gets a sticker of
+// its own, set the same way; anything else gets a plain title
+const hasCrate = Boolean(sectionCrate(slug));
+const sticker = !hasCrate && note ? { id: `page-${slug}`, label: title, description: note, tilt: -2 } : undefined;
+
+const meta = [updated && `updated ${formatMonth(updated)}`, info].filter((item): item is string => Boolean(item));
 ---
 
-<header class="mb-10">
-  <div class="mb-3 flex items-center justify-between">
-    <h1 class="text-text-primary">
-      <span class="text-accent">/</span> {title}
-    </h1>
-    {updated && <span class="uppercase tracking-tight text-accent text-xs">Updated {updated}</span>}
-    {info && <span class="uppercase tracking-tight text-accent text-xs">{info}</span>}
-  </div>
-  
-</header>
+{
+  hasCrate || sticker ? (
+    <SectionLid slug={slug} sticker={sticker} meta={meta} />
+  ) : (
+    <header class="page-title">
+      <h1>{title}</h1>
+      {meta.length > 0 && <p>{meta.join(' · ')}</p>}
+    </header>
+  )
+}
 
+<style>
+  /* A page without a crate: its name as the homepage's is set (18px, medium), then its meta */
+  .page-title {
+    display: grid;
+    gap: 2px;
+    margin-bottom: 24px;
+  }
+
+  .page-title h1 {
+    font-family: var(--font-title);
+    font-size: 18px;
+    line-height: 1.25;
+    font-weight: 700;
+    color: var(--color-foreground);
+  }
+
+  .page-title h1::first-letter {
+    text-transform: uppercase;
+  }
+
+  .page-title p {
+    font-size: 14px;
+    color: var(--color-muted-foreground);
+  }
+</style>

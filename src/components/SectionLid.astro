@@ -1,0 +1,96 @@
+---
+/**
+ * A section's heading: the sticker off its crate, used as the title (name) and subtitle
+ * (note), with a quiet line of meta underneath.
+ * A page without a crate (the colophon) passes a sticker of its own, set the same way.
+ * Everything after the heading rises in once the sticker has landed.
+ */
+import CrateSticker, { type StickerData } from '@components/sandbox/CrateSticker.astro';
+import { sectionCrate } from '@/data/sections';
+
+interface Props {
+  /** Section slug; defaults to the page's top-level path segment */
+  slug?: string;
+  /** A sticker for a page that has no crate */
+  sticker?: StickerData;
+  /** Short facts set under the title, such as when the page was last updated */
+  meta?: string[];
+}
+
+const slug = Astro.props.slug ?? Astro.url.pathname.split('/').filter(Boolean)[0] ?? '';
+const crate = Astro.props.sticker ?? sectionCrate(slug);
+const meta = (Astro.props.meta ?? []).filter(Boolean);
+---
+
+{
+  crate && (
+    <header class="section-head">
+      <h1 class="sr-only">{crate.label}</h1>
+      <p class="sr-only">{crate.description}</p>
+      <span class="section-head__title" aria-hidden="true">
+        <CrateSticker crate={crate} class="section-head__sticker" />
+      </span>
+      {meta.length > 0 && (
+        <p class="section-head__meta">
+          {meta.map((item, i) => (
+            <>
+              {i > 0 && <span aria-hidden="true">·</span>}
+              <span>{item}</span>
+            </>
+          ))}
+        </p>
+      )}
+    </header>
+  )
+}
+
+<style>
+  @reference "../styles/global.css";
+
+  .section-head {
+    @apply mb-12 flex flex-col items-start gap-5 md:mb-14;
+  }
+
+  /* With nothing under it in its block (/work), the page's gap between sections is room
+     enough: its own margin on top of that left a hole */
+  .section-head:last-child {
+    margin-bottom: 0;
+  }
+
+  /* The sticker is the page's title. Global: it's the root of the sticker component */
+  /* Hangs a little off the reading edge, as a sticker slapped on by hand would */
+  .section-head__title {
+    @apply -ml-1 block;
+  }
+
+  .section-head :global(.section-head__sticker) {
+    position: relative;
+    font-size: clamp(1.2rem, 0.95rem + 1.1vw, 1.6rem);
+  }
+
+  .section-head__meta {
+    @apply flex flex-wrap gap-x-2 text-sm text-muted-foreground;
+  }
+</style>
+
+<style is:global>
+  /* What follows the heading rises out of the crate once it lands (here and on a direct load) */
+  .section-head ~ *,
+  :has(> .section-head) ~ * {
+    animation: section-rise 0.6s var(--ease-card) 0.26s backwards;
+  }
+
+  @keyframes section-rise {
+    from {
+      opacity: 0;
+      translate: 0 28px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .section-head ~ *,
+    :has(> .section-head) ~ * {
+      animation: none;
+    }
+  }
+</style>

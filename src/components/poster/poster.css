@@ -1,0 +1,1231 @@
+/*
+ * A project poster (ProjectPoster.jsx). It's designed at 1080×1350 and every size is a
+ * multiple of --u, one poster pixel: 1px when it's saved (/dev/poster), or whatever fits
+ * inside a .poster-fit wrapper (the work page's cards, the sandbox), so it scales cleanly.
+ *
+ * Three layers, so a pointer can move them against each other (lib/poster-tilt.ts sets
+ * --mx and --my, each -1…1, and --lift, 1 while the pointer is over it): the background
+ * drifts away from the cursor, the devices drift toward it, lean a few degrees and lift off
+ * the wall, their shadows growing and falling away from the cursor, like a phone held in
+ * front of a wall.
+ */
+
+/* One poster pixel, as a length: worked out once, on the poster, and inherited as it is.
+   Unregistered, it would be worked out again wherever it's used, and inside the label's
+   columns (containers themselves) 100cqw would be a column's width, not the poster's */
+@property --u {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 1px;
+}
+
+/* A box the poster scales to fill, by its width */
+.poster-fit {
+  container: poster-fit / inline-size;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+}
+
+.poster-fit .poster {
+  --u: calc(100cqw / 1080);
+}
+
+.poster {
+  --u: 1px;
+  --mx: 0;
+  --my: 0;
+  --lift: 0;
+  --ease: 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+  position: relative;
+  width: calc(1080 * var(--u));
+  height: calc(1350 * var(--u));
+  overflow: hidden;
+  perspective: calc(1600 * var(--u));
+  font-family: var(--font-sans, 'Allo', system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink, #f4f2ee);
+  -webkit-font-smoothing: antialiased;
+}
+
+.poster,
+.poster * {
+  box-sizing: border-box;
+}
+
+.poster [hidden] {
+  display: none !important;
+}
+
+/* ---------- Background (and the words printed on it) ---------- */
+.poster__bg {
+  position: absolute;
+  inset: -4%;
+  transform: translate3d(calc(var(--mx) * -16 * var(--u)), calc(var(--my) * -10 * var(--u)), 0) scale(1.02);
+  transition: transform var(--ease);
+}
+
+/* A soft light falling on the background, so it isn't flat */
+.poster__bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 40% at 50% 62%, rgb(255 255 255 / 0.08), transparent 70%);
+}
+
+.poster__text {
+  position: relative;
+  z-index: 2;
+  padding: calc(96 * var(--u)) calc(96 * var(--u)) 0;
+  text-align: center;
+  transform: translate3d(calc(var(--mx) * -6 * var(--u)), calc(var(--my) * -4 * var(--u)), 0);
+  transition: transform var(--ease);
+}
+
+.poster__eyebrow {
+  margin: 0 0 calc(18 * var(--u));
+  font-family: var(--font-sans, 'Allo', system-ui, sans-serif);
+  font-size: calc(24 * var(--u));
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+/* Its size is set inline from its length (posterTitleSize), so a long name still fits */
+.poster__title {
+  margin: 0;
+  font-family: var(--font-title, 'Allo Round', 'Allo', system-ui, sans-serif);
+  font-size: calc(132 * var(--u));
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+
+.poster__tagline {
+  max-width: calc(760 * var(--u));
+  margin: calc(26 * var(--u)) auto 0;
+  font-size: calc(36 * var(--u));
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  opacity: 0.72;
+}
+
+/* ---------- The devices, as one layer that leans toward the cursor ---------- */
+.poster__stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  transform-origin: 50% 88%;
+  transform: translate3d(calc(var(--mx) * 20 * var(--u)), calc(var(--my) * 12 * var(--u)), 0) rotateY(calc(var(--mx) * 3deg))
+    rotateX(calc(var(--my) * -2deg)) scale(calc(1 + var(--lift) * 0.015));
+  transition: transform var(--ease);
+}
+
+/* ---------- Phone: a rounded slab, a thin bezel, the island over the screen ---------- */
+.poster .phone {
+  --w: calc(480 * var(--u));
+  position: absolute;
+  left: 50%;
+  top: calc(440 * var(--u));
+  width: var(--w);
+  padding: calc(15 * var(--u));
+  translate: -50% 0;
+  border-radius: calc(var(--w) * 0.165);
+  background: linear-gradient(150deg, #4a4d55, #1b1c20 35%, #101114 65%, #3a3c42);
+  box-shadow:
+    inset 0 0 0 calc(2 * var(--u)) rgb(0 0 0 / 0.9),
+    inset 0 0 0 calc(4 * var(--u)) rgb(255 255 255 / 0.06),
+    /* Its shadow on the wall: hard and dark while it rests close against it; lifted, it
+       falls further away, blurs and fades, so the phone seems to come off the wall */
+    calc(var(--mx) * -40 * var(--lift) * var(--u)) calc((22 + var(--lift) * 50 - var(--my) * 24 * var(--lift)) * var(--u))
+      calc((10 + var(--lift) * 70) * var(--u)) rgb(0 0 0 / calc(0.6 - var(--lift) * 0.32));
+  transition: box-shadow var(--ease);
+}
+
+/* Side buttons: action and volume on the left, power on the right */
+.poster .phone::before,
+.poster .phone::after {
+  content: '';
+  position: absolute;
+  width: calc(5 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: #2a2c31;
+}
+
+.poster .phone::before {
+  left: calc(-4 * var(--u));
+  top: 21%;
+  height: 14%;
+  box-shadow: 0 calc(-70 * var(--u)) 0 calc(-12 * var(--u)) #2a2c31;
+}
+
+.poster .phone::after {
+  right: calc(-4 * var(--u));
+  top: 27%;
+  height: 11%;
+}
+
+.poster .phone__screen {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1290 / 2796;
+  border-radius: calc(var(--w) * 0.135);
+  background: #000;
+}
+
+.poster .phone__screen img,
+.poster .laptop__screen img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.poster .phone__island {
+  position: absolute;
+  top: 1.35%;
+  left: 50%;
+  width: 29%;
+  height: 3.6%;
+  translate: -50% 0;
+  border-radius: 999px;
+  background: #000;
+}
+
+/* ---------- Laptop: lid with a black bezel and notch, an aluminium base ---------- */
+.poster .laptop {
+  --lw: calc(880 * var(--u));
+  position: absolute;
+  left: 50%;
+  top: calc(560 * var(--u));
+  width: var(--lw);
+  translate: -50% 0;
+  /* Like the phone: a hard shadow at rest; lifted, further, softer and fainter */
+  filter: drop-shadow(
+    calc(var(--mx) * -36 * var(--lift) * var(--u)) calc((18 + var(--lift) * 44 - var(--my) * 20 * var(--lift)) * var(--u))
+      calc((8 + var(--lift) * 60) * var(--u)) rgb(0 0 0 / calc(0.55 - var(--lift) * 0.3))
+  );
+  transition: filter var(--ease);
+}
+
+.poster .laptop__lid {
+  padding: calc(16 * var(--u)) calc(16 * var(--u)) calc(22 * var(--u));
+  border-radius: calc(26 * var(--u)) calc(26 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u));
+  background: #0c0d0f;
+  box-shadow:
+    inset 0 0 0 calc(2 * var(--u)) #2c2e33,
+    inset 0 0 0 calc(3 * var(--u)) rgb(255 255 255 / 0.05);
+}
+
+.poster .laptop__screen {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border-radius: calc(8 * var(--u));
+  background: #000;
+}
+
+.poster .laptop__notch {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 11%;
+  height: 3.2%;
+  translate: -50% 0;
+  border-radius: 0 0 calc(8 * var(--u)) calc(8 * var(--u));
+  background: #0c0d0f;
+}
+
+.poster .laptop__base {
+  position: relative;
+  width: 114%;
+  height: calc(22 * var(--u));
+  margin-left: -7%;
+  border-radius: calc(2 * var(--u)) calc(2 * var(--u)) calc(18 * var(--u)) calc(18 * var(--u)) /
+    calc(2 * var(--u)) calc(2 * var(--u)) calc(22 * var(--u)) calc(22 * var(--u));
+  background: linear-gradient(#d9dce1, #a7abb2 55%, #6f7379);
+}
+
+/* The thumb notch in the base's front edge */
+.poster .laptop__base::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 15%;
+  height: calc(8 * var(--u));
+  translate: -50% 0;
+  border-radius: 0 0 calc(10 * var(--u)) calc(10 * var(--u));
+  background: linear-gradient(#9ea2a9, #c3c6cb);
+}
+
+/* ---------- Both: the laptop behind, the phone in front at its right ---------- */
+.poster--both .laptop {
+  --lw: calc(820 * var(--u));
+  left: 44%;
+  top: calc(600 * var(--u));
+}
+
+.poster--both .phone {
+  --w: calc(300 * var(--u));
+  left: 80%;
+  top: calc(700 * var(--u));
+}
+
+/* Still for anyone who'd rather not have things move */
+@media (prefers-reduced-motion: reduce) {
+  .poster__bg,
+  .poster__text,
+  .poster__stage {
+    transform: none !important;
+    transition: none;
+  }
+}
+
+/* ======================================================================================
+ * The tilted look: a big phone in a coloured body, leaning into the poster in 3D, its side
+ * showing, its shadow cast down and to the right on a bright wall. The words go small in
+ * the top-left corner (or are left out). The cursor still moves everything on top of the
+ * resting lean.
+ * ====================================================================================== */
+.poster--tilted {
+  --frame: #3a3c42;
+  --angle: 10deg;
+  /* A long, gentle perspective, like a product shot from a distance: with a short one the
+     phone's back shrinks towards the middle and hides the very side that should show */
+  perspective: calc(3600 * var(--u));
+  /* The shade the phone throws on the wall: a deep, see-through version of its own colour,
+     so it reads as shadow on a wall of any colour, never as grey. Strongest at rest (hard,
+     close); it fades to half as the phone lifts */
+  --shade: color-mix(in oklab, color-mix(in oklab, var(--frame), black 62%) 68%, transparent);
+  /* The core, right against the edge: darker and nearly solid */
+  --shade-core: color-mix(in oklab, color-mix(in oklab, var(--frame), black 55%) 94%, transparent);
+}
+
+.poster--tilted .poster__text {
+  max-width: calc(620 * var(--u));
+  padding: calc(88 * var(--u)) calc(88 * var(--u)) 0;
+  text-align: left;
+}
+
+.poster--tilted .poster__title {
+  font-size: calc(110 * var(--u)) !important;
+}
+
+.poster--tilted .poster__tagline {
+  max-width: calc(520 * var(--u));
+  margin: calc(20 * var(--u)) 0 0;
+  font-size: calc(32 * var(--u));
+}
+
+/* The lean: turned in the poster's plane, then angled away so its right side shows */
+.poster--tilted .poster__stage {
+  transform-origin: 55% 55%;
+  transform: translate3d(calc(var(--mx) * 18 * var(--u)), calc(var(--my) * 10 * var(--u)), 0)
+    rotateZ(var(--angle)) rotateY(calc(-26deg + var(--mx) * 3deg)) rotateX(calc(9deg + var(--my) * -2.5deg))
+    scale(calc(1 + var(--lift) * 0.015));
+}
+
+/* Big, off-centre and running off the bottom edge; centred when there are no words.
+   Built as a real slab: the stage keeps 3D, the front is black glass to the edge with a
+   thin bright rim, and the coloured body is a stack of thin layers behind it, so at an
+   angle its side shows down the right edge (and shifts as the phone turns) */
+.poster--tilted .poster__stage {
+  transform-style: preserve-3d;
+}
+
+.poster--tilted .phone {
+  --w: calc(590 * var(--u));
+  left: 57%;
+  top: calc(330 * var(--u));
+  padding: calc(17 * var(--u));
+  transform-style: preserve-3d;
+  /* The front: black glass right out to the edge */
+  background: #070708;
+  box-shadow:
+    /* The polished metal rim round the front, catching the light */
+    inset 0 0 0 calc(2.5 * var(--u)) color-mix(in oklab, var(--frame), white 72%),
+    inset 0 0 0 calc(4 * var(--u)) color-mix(in oklab, var(--frame), black 25%),
+    /* A whisper of reflection along the glass's top edge */
+    inset 0 calc(10 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgb(255 255 255 / 0.18);
+}
+
+/* The body: thin layers stepping back from the front, each the phone's colour a little
+   darker than the one before. Only their edges show, as the side */
+.poster .phone__body {
+  display: none;
+}
+
+.poster--tilted .phone__body {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: inherit;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.poster--tilted .phone__plate {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform: translateZ(calc(var(--k) * var(--step, 4) * -1 * var(--u)));
+  background: color-mix(in oklab, var(--frame), black calc(4% + var(--k) * 1.4%));
+}
+
+/* The layer right behind the rim is lit, like the curve of the frame catching the light */
+.poster--tilted .phone__plate:first-child {
+  background: color-mix(in oklab, var(--frame), white 30%);
+}
+
+/* The screen sits in the black front, its corners following the body's */
+.poster--tilted .phone__screen {
+  border-radius: calc(var(--w) * 0.128);
+}
+
+/* The buttons, on the edge, in the body's colour */
+.poster--tilted .phone::before,
+.poster--tilted .phone::after {
+  background: color-mix(in oklab, var(--frame), black 22%);
+  transform: translateZ(calc(-20 * var(--u)));
+}
+
+.poster--tilted .poster__text[hidden] ~ .poster__stage .phone {
+  left: 52%;
+  top: calc(150 * var(--u));
+}
+
+/* ---------- The cast shadow: the phone's silhouette thrown onto the wall ----------
+ * The light comes from the upper left, so the phone's shadow is its own outline shifted
+ * right and a little down: its rounded top corner shows past the phone's, and an even
+ * band of shade runs down the side. It's drawn behind the phone in the same 3D stage (so
+ * it shares its place, angle and perspective), nearly crisp while the phone rests against
+ * the wall. Lifted, the phone stands further off: the shadow slides out, blurs and fades. */
+.poster__cast {
+  display: none;
+}
+
+.poster--tilted .poster__cast {
+  position: absolute;
+  display: block;
+  /* Exactly where the phone is (see .poster--tilted .phone): the same box */
+  left: 57%;
+  top: calc(330 * var(--u));
+  width: calc(590 * var(--u));
+  aspect-ratio: 590 / 1248;
+  translate: -50% 0;
+  border-radius: calc(97 * var(--u));
+  /* The phone's own shape in one even shade: a silhouette, not a gradient */
+  background: var(--shade-core);
+  /* Shifted as a whole, right and a little down, away from the light: its rounded top
+     corner shows past the phone's, and an even band runs down the side */
+  transform: translateZ(calc(-100 * var(--u))) translateX(calc((34 + var(--lift) * 26 - var(--mx) * 20 * var(--lift)) * var(--u)))
+    translateY(calc((22 + var(--lift) * 24 - var(--my) * 14 * var(--lift)) * var(--u)));
+  /* Fairly hard at rest; softer and fainter as the phone lifts away */
+  filter: blur(calc((4 + var(--lift) * 24) * var(--u)));
+  opacity: calc(1 - var(--lift) * 0.45);
+  transition:
+    transform var(--ease),
+    filter var(--ease),
+    opacity var(--ease);
+}
+
+.poster--tilted .poster__text[hidden] ~ .poster__stage .poster__cast {
+  left: 52%;
+  top: calc(150 * var(--u));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poster__cast {
+    transition: none;
+  }
+}
+
+/* ======================================================================================
+ * The studio look: the tilted phone, stood on the floor of a bright room and leaning back
+ * against the wall, lit from the upper left, like a product photo. The room is drawn in
+ * the background layer, which stays put: a wall in --wall (the poster's `background`), a
+ * lighter floor meeting it along a line that falls gently to the right, the left edge
+ * darkened where a side wall would block the light. The phone's shadow is drawn there too,
+ * flat on the wall and the floor, so it can stop at the line where they meet: on the wall
+ * a band to the phone's right, its outer edge straight up and down (narrow at the top,
+ * where the phone touches the wall; wide at the foot, where it stands out from it), darkest
+ * against the phone; on the floor a wedge from the phone's foot back to the wall. Every
+ * colour comes from the wall's, so another wall colour gets its own shades.
+ *
+ * Sizes and places are in poster pixels (1080×1350), set to line up with the phone's
+ * resting pose; the cursor turns the phone a little and the shadow lifts off and softens.
+ * ====================================================================================== */
+.poster--studio {
+  --wall: #ea6d17;
+  --frame: #a21e05;
+  /* Which way the shades turn from the wall's hue: 1 for warm walls (towards red, as in a
+     real orange room), negative for cool ones (towards blue, rather than mud) */
+  --turn: 1;
+  --floor: oklch(from var(--wall) calc(l * 1.065) calc(c * 0.94) calc(h + 9));
+  /* The side wall's shade at the left edge, darkest first */
+  --dusk-1: oklch(from var(--wall) calc(l * 0.56) calc(c * 0.87) calc(h - 18 * var(--turn)));
+  --dusk-2: oklch(from var(--wall) calc(l * 0.76) calc(c * 1.07) calc(h - 16 * var(--turn)));
+  --dusk-3: oklch(from var(--wall) calc(l * 0.873) calc(c * 1.07) calc(h - 10 * var(--turn)));
+  --dusk-4: oklch(from var(--wall) calc(l * 0.95) calc(c * 1.04) calc(h - 6 * var(--turn)));
+  /* The phone's shadow: deepest against it, lighter at its edge, and on the floor */
+  --shade-near: oklch(from var(--wall) calc(l * 0.54) calc(c * 0.84) calc(h - 19 * var(--turn)));
+  --shade-far: oklch(from var(--wall) calc(l * 0.664) calc(c * 1.03) calc(h - 19 * var(--turn)));
+  --shade-floor: oklch(from var(--wall) calc(l * 0.677) calc(c * 1.05) calc(h - 18 * var(--turn)));
+  --shade-deep: oklch(from var(--wall) calc(l * 0.2) calc(c * 0.4) calc(h - 19 * var(--turn)));
+  /* A long lens, so the phone's near edge is only a little bigger than its far one */
+  perspective: calc(9600 * var(--u));
+}
+
+/* ---------- The room ---------- */
+.poster--studio .poster__bg {
+  inset: 0;
+  transform: none;
+  background:
+    /* The side wall's shade, from the left edge */
+    linear-gradient(
+      90deg,
+      var(--dusk-1) calc(10 * var(--u)),
+      color-mix(in oklab, var(--dusk-1), var(--dusk-2)) calc(28 * var(--u)),
+      var(--dusk-2) calc(68 * var(--u)),
+      var(--dusk-3) calc(136 * var(--u)),
+      var(--dusk-4) calc(220 * var(--u)),
+      transparent calc(340 * var(--u))
+    ),
+    linear-gradient(oklch(from var(--wall) calc(l * 1.01) c calc(h + 3)), var(--wall));
+}
+
+.poster--studio .poster__bg::after {
+  display: none;
+}
+
+.poster .room__floor,
+.poster .room__shade {
+  display: none;
+}
+
+/* The floor, from the line where it meets the wall (959px high at the left, 1080px at the
+   right) down. Darker in the corner by the side wall, and a fine dark crease at the line */
+.poster--studio .room__floor {
+  position: absolute;
+  inset: 0;
+  display: block;
+  clip-path: polygon(0 calc(959.5 * var(--u)), 100% calc(1080 * var(--u)), 100% 100%, 0 100%);
+  background:
+    linear-gradient(
+      186.37deg,
+      transparent calc(1072 * var(--u)),
+      color-mix(in oklab, var(--dusk-3) 70%, transparent) calc(1072 * var(--u)),
+      transparent calc(1075.5 * var(--u))
+    ),
+    radial-gradient(calc(230 * var(--u)) calc(110 * var(--u)) at 0 calc(960 * var(--u)), var(--dusk-2), transparent),
+    /* The far corner, falling into shade */
+    radial-gradient(calc(240 * var(--u)) calc(160 * var(--u)) at 100% 100%, color-mix(in oklab, var(--dusk-3) 85%, transparent), transparent),
+    var(--floor);
+}
+
+/* ---------- The phone's shadow ---------- */
+/* At rest it's nearly crisp. Lifted, it slides out from under the phone, blurs and fades */
+.poster--studio .room__shade {
+  position: absolute;
+  /* The poster's own height, wherever the room is (its gradients are measured on it) */
+  inset: 0 0 auto;
+  height: calc(1350 * var(--u));
+  display: block;
+  transform: translate(calc((var(--lift) * 12 - var(--mx) * 8 * var(--lift)) * var(--u)), calc((var(--lift) * 4 - var(--my) * 4 * var(--lift)) * var(--u)));
+  filter: blur(calc((0.7 + var(--lift) * 6) * var(--u)));
+  opacity: calc(1 - var(--lift) * 0.2);
+  transition:
+    transform var(--ease),
+    filter var(--ease),
+    opacity var(--ease);
+}
+
+.poster--studio .room__shade > span {
+  position: absolute;
+  inset: 0;
+}
+
+/* The phone's shadow, and the laptop's, each only with its device */
+.poster--studio:not(.poster--iphone) .room__shade-wall,
+.poster--studio:not(.poster--iphone) .room__shade-floor,
+.poster--studio:not(.poster--iphone) .room__contact,
+.poster--studio:not(.poster--macbook) .room__shade-laptop,
+.poster--studio:not(.poster--macbook) .room__contact-laptop {
+  display: none;
+}
+
+/* On the wall: from the phone out to an upright edge at x = 791, its top corner rounded
+   just past the phone's, down to the floor line. Shaded across the band, along the
+   phone's lean (99deg): darker against the phone, and darkest low down, where the phone's
+   foot stands out from the wall and into the corner */
+.poster--studio .room__shade-wall {
+  clip-path: polygon(
+    calc(720 * var(--u)) calc(300 * var(--u)),
+    calc(760 * var(--u)) calc(300 * var(--u)),
+    calc(775.8 * var(--u)) calc(319.8 * var(--u)),
+    calc(782.6 * var(--u)) calc(328 * var(--u)),
+    calc(787.5 * var(--u)) calc(338 * var(--u)),
+    calc(790.5 * var(--u)) calc(350 * var(--u)),
+    calc(791.4 * var(--u)) calc(365 * var(--u)),
+    calc(791.4 * var(--u)) calc(1047.8 * var(--u)),
+    calc(600 * var(--u)) calc(1026.5 * var(--u))
+  );
+  background:
+    linear-gradient(6.37deg, color-mix(in oklab, var(--shade-deep) 75%, transparent) calc(388 * var(--u)), transparent calc(418 * var(--u))),
+    radial-gradient(
+      calc(110 * var(--u)) calc(170 * var(--u)) at calc(690 * var(--u)) calc(1040 * var(--u)),
+      color-mix(in oklab, var(--shade-deep) 55%, transparent),
+      transparent
+    ),
+    linear-gradient(99deg, var(--shade-near) calc(832 * var(--u)), var(--shade-far) calc(930 * var(--u)));
+}
+
+/* On the floor: a wedge from the wall's corner back under the phone's foot */
+.poster--studio .room__shade-floor {
+  clip-path: polygon(
+    calc(791.4 * var(--u)) calc(1047.8 * var(--u)),
+    calc(735 * var(--u)) calc(1075 * var(--u)),
+    calc(694 * var(--u)) calc(1095.6 * var(--u)),
+    calc(680.5 * var(--u)) calc(1100.5 * var(--u)),
+    calc(660 * var(--u)) calc(1105.5 * var(--u)),
+    calc(640 * var(--u)) calc(1108 * var(--u)),
+    calc(600 * var(--u)) calc(1095 * var(--u)),
+    calc(600 * var(--u)) calc(1026.5 * var(--u))
+  );
+  background: var(--shade-floor);
+}
+
+/* Right under the phone's foot, where no light gets in: a soft dark line */
+.poster--studio .room__shade > .room__contact {
+  inset: auto;
+  left: calc(545 * var(--u));
+  top: calc(1095 * var(--u));
+  width: calc(260 * var(--u));
+  height: calc(13 * var(--u));
+  translate: -50% -50%;
+  rotate: 7.3deg;
+  border-radius: 50%;
+  /* Fading out to the left, where the foot sits right on the floor */
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--shade-deep) 80%, var(--shade-near)) 18%);
+  filter: blur(calc(2.5 * var(--u)));
+}
+
+/* ---------- The phone ---------- */
+/* Its pose: turned to the left so its right side shows, leaning back against the wall */
+.poster--studio .poster__stage {
+  transform-origin: calc(528 * var(--u)) calc(672 * var(--u));
+  transform: translate3d(calc(var(--mx) * 8 * var(--u)), calc(var(--my) * 5 * var(--u)), 0) rotateZ(var(--rz))
+    rotateY(calc(var(--ry) + var(--mx) * 2deg)) rotateX(calc(var(--rx) + var(--my) * -1.5deg)) scale(calc(1 + var(--lift) * 0.01));
+}
+
+.poster--studio {
+  --rz: 4.1deg;
+  --ry: -28.4deg;
+  --rx: 10.1deg;
+}
+
+.poster--studio .phone,
+.poster--studio .poster__text[hidden] ~ .poster__stage .phone {
+  --w: calc(407.5 * var(--u));
+  --step: 1.85;
+  left: calc(528 * var(--u));
+  top: calc(254 * var(--u));
+  padding: calc(17 * var(--u));
+  /* The front: black glass inside a polished steel rim, bright where it faces the light */
+  border: calc(3 * var(--u)) solid transparent;
+  background:
+    linear-gradient(#08090b, #08090b) padding-box,
+    linear-gradient(165deg, #f4f2ec 0%, #dcd5d1 45%, #b3adaa 80%, #7a7472 100%) border-box;
+  box-shadow: none;
+}
+
+/* The body sits right behind the rim, so the side starts at its edge. Lit from above, it
+   darkens towards the foot */
+.poster--studio .phone__plate {
+  inset: calc(-3 * var(--u));
+  background: linear-gradient(color-mix(in oklab, var(--frame), white 4%), color-mix(in oklab, var(--frame), black 16%));
+}
+
+.poster--studio .phone__plate:first-child {
+  background: var(--frame);
+}
+
+/* Power, and the camera button below it, as dark grooves along the side */
+.poster--studio .phone::before {
+  display: none;
+}
+
+.poster--studio .phone::after {
+  right: calc(-6 * var(--u));
+  top: 31%;
+  height: 12%;
+  width: calc(4 * var(--u));
+  background: color-mix(in oklab, var(--frame), black 55%);
+  transform: translateZ(calc(-18 * var(--u))) rotateY(90deg);
+  box-shadow: 0 calc(240 * var(--u)) 0 0 color-mix(in oklab, var(--frame), black 55%);
+}
+
+.poster--studio .poster__cast {
+  display: none;
+}
+
+/* ---------- The words: a spec sheet along the bottom ----------
+ * PosterLabel's numbered columns, printed in black straight onto the floor under the
+ * phone, 56px in from the edges: each headed by its number and name in small mono, then
+ * what it holds. The project's column is wider, for its name. Printed on the poster, it
+ * doesn't follow the cursor */
+.poster--studio .poster__text {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  padding: 0;
+  text-align: left;
+  transform: none;
+  pointer-events: none;
+}
+
+.poster .label {
+  display: none;
+}
+
+/* Where both are drawn (pages that switch looks), the studio shows only its label */
+.poster--studio .poster__eyebrow,
+.poster--studio .poster__title,
+.poster--studio .poster__tagline {
+  display: none;
+}
+
+.poster--studio .label {
+  /* The poster's ink: black on a light wall, cream on a dark one */
+  --print: var(--ink, #141414);
+  position: absolute;
+  right: calc(56 * var(--u));
+  bottom: calc(56 * var(--u));
+  left: calc(56 * var(--u));
+  /* The project's column a little wider, then as many as there are */
+  display: grid;
+  grid-template-columns: 1.25fr;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  column-gap: calc(32 * var(--u));
+  color: var(--print);
+  font-family: var(--font-sans, 'Allo', system-ui, sans-serif);
+  line-height: 1;
+}
+
+.poster--studio .label p,
+.poster--studio .label dl,
+.poster--studio .label dd {
+  margin: 0;
+}
+
+.poster--studio .label__column {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* Its number and name, at either end */
+.poster--studio .label__head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: calc(18 * var(--u)) !important;
+  font-family: var(--font-sans, 'Allo', system-ui, sans-serif);
+  font-size: calc(13 * var(--u));
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* As big as its column fits (Allo Round's capitals run up to 0.7em a letter: "WSEDUCA"
+   measures 0.697), 120px at most: "Seen" gets the 120, "Convencionados" about 45 */
+.poster--studio .label__name {
+  font-family: var(--font-title, 'Allo Round', 'Allo', system-ui, sans-serif);
+  font-size: min(calc(120 * var(--u)), 100cqi / (var(--letters) * 0.7)) !important;
+  font-weight: 700;
+  line-height: 0.8;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.poster--studio .label__value {
+  font-family: var(--font-title, 'Allo Round', 'Allo', system-ui, sans-serif);
+  font-size: calc(32 * var(--u));
+  font-weight: 700;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+
+.poster--studio .label__note {
+  margin-top: calc(10 * var(--u)) !important;
+  font-size: calc(20 * var(--u));
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+/* Specs: name and value on a line */
+.poster--studio .label__specs {
+  display: grid;
+  gap: calc(9 * var(--u));
+}
+
+.poster--studio .label__specs div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+}
+
+.poster--studio .label__specs dt {
+  font-family: var(--font-sans, 'Allo', system-ui, sans-serif);
+  font-size: calc(12 * var(--u));
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.poster--studio .label__specs dd {
+  font-family: var(--font-title, 'Allo Round', 'Allo', system-ui, sans-serif);
+  font-size: calc(23 * var(--u));
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room__shade {
+    transform: none !important;
+    transition: none;
+  }
+}
+
+/* ======================================================================================
+ * The studio look with a MacBook Pro: the laptop open on the floor of the same room, a
+ * little in front of the wall, turned so its right side shows, seen from a little above.
+ * Built like the phone: the lid is black glass in an aluminium rim, tilted back on its
+ * hinge, its back a stack of thin layers; the base lies flat, its top the deck with the
+ * keyboard and trackpad, its body more layers below. --frame is the aluminium's colour.
+ * Its shadow falls to the right on the floor (drawn flat in the room, like the phone's,
+ * from the laptop's resting pose).
+ * ====================================================================================== */
+.poster .laptop__shell,
+.poster .laptop__slab,
+.poster .laptop__keys,
+.poster .laptop__pad {
+  display: none;
+}
+
+.poster--studio.poster--macbook {
+  /* The pose: seen from above (lx), turned (ly), about the middle of the hinge */
+  --lx: -18deg;
+  --ly: -24deg;
+  --hx: calc(580 * var(--u));
+  --hy: calc(890 * var(--u));
+  --tilt: 12deg;
+  /* Its shadow on the floor, in the room's coordinates (it's moved up 140px), measured from
+     this pose: the hull of the base's corners and where the lid's top corners fall, with
+     the light from the upper left. Change the pose, and these need measuring again */
+  --laptop-shade: polygon(
+    calc(112.3 * var(--u)) calc(1133.9 * var(--u)),
+    calc(300 * var(--u)) calc(1002.8 * var(--u)),
+    calc(509.1 * var(--u)) calc(962.6 * var(--u)),
+    calc(1075.9 * var(--u)) calc(1044.5 * var(--u)),
+    calc(696.7 * var(--u)) calc(1224.2 * var(--u))
+  );
+  /* Right under the base's edges, where no light gets in */
+  --laptop-contact: polygon(
+    calc(112.3 * var(--u)) calc(1133.9 * var(--u)),
+    calc(300 * var(--u)) calc(1002.8 * var(--u)),
+    calc(866.3 * var(--u)) calc(1086.3 * var(--u)),
+    calc(873.8 * var(--u)) calc(1088.9 * var(--u)),
+    calc(704.2 * var(--u)) calc(1226.8 * var(--u)),
+    calc(119.8 * var(--u)) calc(1136.5 * var(--u))
+  );
+  --alu-light: color-mix(in oklab, var(--frame), white 45%);
+  --alu-dark: color-mix(in oklab, var(--frame), black 30%);
+  /* How big it's drawn: 1.3× the pose above, about the hinge, and the whole scene (the
+     laptop, its room and its shadow) moved up 140px, so its front edge stays clear of the
+     label. The shadow's polygons are in the room, so they move with it */
+  --ls: 1.3;
+  --rise: calc(140 * var(--u));
+}
+
+/* The room moves up 140px, more floor for the laptop to stand on, then --rise more with it */
+.poster--studio.poster--macbook .poster__bg {
+  inset: calc(-140 * var(--u) - var(--rise)) 0 0;
+}
+
+.poster--studio.poster--macbook .poster__stage {
+  transform-origin: var(--hx) var(--hy);
+  transform: translateY(calc(-1 * var(--rise))) translate3d(calc(var(--mx) * 8 * var(--u)), calc(var(--my) * 5 * var(--u)), 0)
+    rotateX(calc(var(--lx) + var(--my) * -1.5deg)) rotateY(calc(var(--ly) + var(--mx) * 2deg)) scale(calc((1 + var(--lift) * 0.01) * var(--ls)));
+}
+
+/* The shadow grows with the laptop. Through the perspective and the turn, 1.3× the laptop
+   draws its base 1.23× as wide and 1.12× as deep, its front-left corner 86px left and 12px
+   up: measured, from the base's front-left corner (112, 849 on the poster; 989 in the
+   room). Change --ls, and these need measuring again */
+.poster--studio.poster--macbook .room__shade-laptop,
+.poster--studio.poster--macbook .room__shade > .room__contact-laptop {
+  transform-origin: calc(112 * var(--u)) calc(989 * var(--u));
+  translate: calc(-86 * var(--u)) calc(-12 * var(--u));
+  scale: 1.2305 1.1176;
+}
+
+/* The lid's box, standing on the hinge. Its width; the lid's height is a 16:10 screen in
+   its bezel, the base 0.69 as deep */
+.poster--studio.poster--macbook .laptop {
+  --lw: calc(620 * var(--u));
+  --lh: calc((var(--lw) - 32 * var(--u)) * 0.625 + 38 * var(--u));
+  left: var(--hx);
+  top: calc(var(--hy) - var(--lh));
+  width: var(--lw);
+  height: var(--lh);
+  transform-style: preserve-3d;
+  filter: none;
+}
+
+.poster--studio .laptop__lid {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: calc(14 * var(--u)) calc(14 * var(--u)) calc(20 * var(--u));
+  border: calc(2 * var(--u)) solid transparent;
+  border-radius: calc(22 * var(--u)) calc(22 * var(--u)) calc(5 * var(--u)) calc(5 * var(--u));
+  transform-origin: 50% 100%;
+  transform: rotateX(var(--tilt));
+  transform-style: preserve-3d;
+  /* Black glass in a bright aluminium rim */
+  background:
+    linear-gradient(#0a0a0c, #0a0a0c) padding-box,
+    linear-gradient(165deg, var(--alu-light), var(--frame) 60%, var(--alu-dark)) border-box;
+  box-shadow: none;
+}
+
+.poster--studio .laptop__screen {
+  border-radius: calc(10 * var(--u)) calc(10 * var(--u)) 0 0;
+}
+
+/* The lid's back, 6px of aluminium behind the glass */
+.poster--studio .laptop__shell,
+.poster--studio .laptop__slab {
+  position: absolute;
+  inset: calc(-2 * var(--u));
+  display: block;
+  border-radius: inherit;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.poster--studio .laptop__plate {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform: translateZ(calc(var(--k) * -1 * var(--u)));
+  background: linear-gradient(var(--alu-light), var(--frame));
+}
+
+/* The base: the deck, lying flat from the hinge towards us */
+.poster--studio .laptop__base {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: calc(var(--lw) * 0.69);
+  margin: 0;
+  border-radius: calc(6 * var(--u)) calc(6 * var(--u)) calc(22 * var(--u)) calc(22 * var(--u));
+  transform-origin: 50% 0;
+  transform: rotateX(90deg);
+  transform-style: preserve-3d;
+  background: linear-gradient(var(--frame), color-mix(in oklab, var(--frame), white 25%));
+}
+
+.poster--studio .laptop__base::after {
+  display: none;
+}
+
+/* Its body, 14px of aluminium under the deck: the front edge and the right side show */
+.poster--studio .laptop__slab {
+  inset: 0;
+}
+
+.poster--studio .laptop__slab .laptop__plate {
+  transform: translateZ(calc(var(--k) * -1.2 * var(--u)));
+  background: linear-gradient(90deg, var(--frame), var(--alu-dark));
+}
+
+/* The keyboard: black keys in a well, and the trackpad below it */
+.poster--studio .laptop__keys {
+  position: absolute;
+  top: 6%;
+  right: 9%;
+  left: 9%;
+  display: block;
+  height: 44%;
+  border-radius: calc(6 * var(--u));
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(34 * var(--u)), #2e2f32 calc(34 * var(--u)) calc(38 * var(--u))),
+    repeating-linear-gradient(180deg, transparent 0 calc(30 * var(--u)), #2e2f32 calc(30 * var(--u)) calc(34 * var(--u))),
+    #161618;
+  box-shadow: 0 0 0 calc(4 * var(--u)) color-mix(in oklab, var(--frame), black 18%);
+}
+
+.poster--studio .laptop__pad {
+  position: absolute;
+  top: 56%;
+  right: 29%;
+  bottom: 7%;
+  left: 29%;
+  display: block;
+  border-radius: calc(12 * var(--u));
+  background: color-mix(in oklab, var(--frame), black 6%);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) color-mix(in oklab, var(--frame), black 20%);
+}
+
+/* Its shadow on the floor: one shape from under the base out to where the lid's top
+   falls, to the right and a little back; deepest right under it */
+.poster--studio .room__shade-laptop {
+  clip-path: var(--laptop-shade);
+  background: var(--shade-floor);
+}
+
+.poster--studio .room__shade > .room__contact-laptop {
+  clip-path: var(--laptop-contact);
+  background: color-mix(in oklab, var(--shade-deep) 70%, transparent);
+}
+
+/* ======================================================================================
+ * The MacBook's screen: a macOS desktop in a flat grey, its menu bar (as tall as the
+ * notch) along the top, and the web page in a dark browser window open on it, with
+ * the desktop round it. The window's bar has its three lights and the address, centred.
+ * Sized in the screen's own units (cqw/cqh), so it reads the same at any size the laptop
+ * is drawn
+ * ====================================================================================== */
+.poster .browser {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  /* The wallpaper: a flat grey */
+  background: #4a4a4f;
+}
+
+.poster .browser__menubar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3.2cqh;
+  background: rgb(10 10 20 / 0.4);
+}
+
+.poster .browser__window {
+  position: absolute;
+  top: 7.4cqh;
+  right: 5.5cqw;
+  bottom: 4.2cqh;
+  left: 5.5cqw;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 1.6cqh;
+  background: #1e1e20;
+  box-shadow:
+    0 0 0 0.12cqw rgb(255 255 255 / 0.14),
+    0 1.4cqw 3.6cqw rgb(0 0 0 / 0.55);
+}
+
+.poster .browser__bar {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 6.4cqh;
+  padding: 0 1.6cqw;
+  border-bottom: 0.15cqh solid #111113;
+  background: #2b2b2e;
+}
+
+.poster .browser__lights {
+  display: flex;
+  gap: 0.7cqw;
+}
+
+.poster .browser__lights span {
+  width: 1.7cqh;
+  height: 1.7cqh;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+
+.poster .browser__lights span:nth-child(2) {
+  background: #febc2e;
+}
+
+.poster .browser__lights span:nth-child(3) {
+  background: #28c840;
+}
+
+.poster .browser__address {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34cqw;
+  height: 3.6cqh;
+  translate: -50% -50%;
+  border-radius: 1cqh;
+  background: #3c3c40;
+  color: #cfcfd4;
+  font: 500 1.7cqh / 1 system-ui, sans-serif;
+  letter-spacing: 0;
+}
+
+.poster .laptop__screen img.browser__page {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+/* ======================================================================================
+ * A Windows laptop (os: 'windows'): no notch, squarer corners, a smaller trackpad, and
+ * --frame a graphite body rather than aluminium. Its screenshot is one app's window, shown
+ * open on a Windows desktop drawn here: a blue wallpaper, the window floating over it with
+ * its shadow, and the taskbar along the bottom. Sized in the screen's own units (cqw/cqh),
+ * so it reads the same at any size the laptop is drawn
+ * ====================================================================================== */
+.poster .desktop {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+}
+
+.poster .desktop__wallpaper {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 85% at 30% 42%, rgb(140 205 255 / 0.55), transparent 60%),
+    radial-gradient(60% 60% at 78% 70%, rgb(30 110 220 / 0.5), transparent 70%),
+    linear-gradient(118deg, #03184a, #0b4fb2 52%, #052159);
+}
+
+/* The window: as wide as it would open on a 1366px screen, centred over the taskbar */
+.poster .laptop__screen img.desktop__window {
+  position: absolute;
+  top: 8cqh;
+  left: 50%;
+  width: 82cqw;
+  height: auto;
+  translate: -50% 0;
+  object-fit: fill;
+  box-shadow:
+    0 0 0 0.12cqw rgb(0 0 0 / 0.35),
+    0 1.4cqw 3.6cqw rgb(0 0 0 / 0.5);
+}
+
+.poster .desktop__taskbar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6cqw;
+  height: 5.6cqh;
+  padding: 0 1.2cqw 0 0;
+  background: rgb(14 18 26 / 0.92);
+}
+
+/* Start: the four panes, in white */
+.poster .desktop__start {
+  flex: none;
+  width: 5.6cqh;
+  height: 100%;
+  background:
+    linear-gradient(#fff, #fff) 30% 30% / 1.2cqh 1.2cqh no-repeat,
+    linear-gradient(#fff, #fff) 70% 30% / 1.2cqh 1.2cqh no-repeat,
+    linear-gradient(#fff, #fff) 30% 70% / 1.2cqh 1.2cqh no-repeat,
+    linear-gradient(#fff, #fff) 70% 70% / 1.2cqh 1.2cqh no-repeat;
+}
+
+.poster .desktop__search {
+  flex: none;
+  width: 17cqw;
+  height: 72%;
+  margin-right: 0.8cqw;
+  background: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 0 0 0.1cqw rgb(255 255 255 / 0.12);
+}
+
+/* The pinned apps: File Explorer, the browser, the Store, and the app on screen, running
+   (the bar under it) */
+.poster .desktop__app {
+  position: relative;
+  flex: none;
+  width: 3.4cqh;
+  height: 3.4cqh;
+  margin: 0 0.5cqw;
+  border-radius: 0.3cqh;
+  background: #f2c14e;
+}
+
+.poster .desktop__app:nth-child(4) {
+  background: #2f7de1;
+}
+
+.poster .desktop__app:nth-child(5) {
+  background: #6b6f78;
+}
+
+.poster .desktop__app:nth-child(6) {
+  background: #5096a8;
+}
+
+.poster .desktop__app:nth-child(6)::after {
+  content: '';
+  position: absolute;
+  right: -0.9cqh;
+  bottom: -1.1cqh;
+  left: -0.9cqh;
+  height: 0.35cqh;
+  background: #8cc8ff;
+}
+
+.poster .desktop__clock {
+  margin-left: auto;
+  color: #fff;
+  font: 500 2.3cqh / 1 'Segoe UI', system-ui, sans-serif;
+  letter-spacing: 0;
+}
+
+.poster--windows .laptop__notch {
+  display: none;
+}
+
+/* The body: squarer than the MacBook's, a matte graphite */
+.poster--windows .laptop__lid {
+  border-radius: calc(10 * var(--u)) calc(10 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u));
+}
+
+.poster--windows .laptop__screen {
+  border-radius: calc(3 * var(--u)) calc(3 * var(--u)) 0 0;
+}
+
+.poster--studio.poster--windows .laptop__base {
+  border-radius: calc(4 * var(--u)) calc(4 * var(--u)) calc(12 * var(--u)) calc(12 * var(--u));
+}
+
+.poster--studio.poster--windows .laptop__keys {
+  box-shadow: 0 0 0 calc(4 * var(--u)) color-mix(in oklab, var(--frame), black 25%);
+}
+
+.poster--studio.poster--windows .laptop__pad {
+  right: 34%;
+  left: 34%;
+  border-radius: calc(6 * var(--u));
+}

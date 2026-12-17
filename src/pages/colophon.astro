@@ -1,7 +1,10 @@
 ---
 import BaseLayout from '@layouts/BaseLayout.astro';
+import Link from '@components/Link.astro';
 import ContentContainer from '@components/ContentContainer.astro';
 import ContentHeader from '@components/ContentHeader.astro';
+import Sheet from '@components/sheet/Sheet.astro';
+import SheetHeading from '@components/sheet/SheetHeading.astro';
 import { getEntry } from 'astro:content';
 
 const page = await getEntry('pages', 'colophon');
@@ -9,36 +12,12 @@ const { Content } = await page.render();
 ---
 
 <BaseLayout title={page.data.title} description={page.data.description}>
-  <section class="mx-auto max-w-5xl px-4 sm:px-6 py-16 md:py-24">
+  <Sheet>
     <ContentContainer>
-      <ContentHeader title={page.data.title} />
-
-      <article class="prose-colophon">
-        <Content />
+      <article class="prose">
+        <ContentHeader title={page.data.title} note="how it's made" />
+        <Content components={{ a: Link, h2: SheetHeading }} />
       </article>
     </ContentContainer>
-  </section>
+  </Sheet>
 </BaseLayout>
-
-<style is:global>
-  @reference "../styles/global.css";
-
-  /* Colophon page specific styling */
-  .prose-colophon code {
-    @apply font-mono text-sm bg-border/50 px-1.5 py-0.5 rounded text-text-primary;
-  }
-
-  .prose-colophon table {
-    @apply w-full border-collapse mb-6;
-  }
-
-  .prose-colophon th,
-  .prose-colophon td {
-    @apply border px-4 py-2 text-left;
-    border-color: color-mix(in srgb, var(--color-border) 50%, transparent);
-  }
-
-  .prose-colophon th {
-    @apply bg-card text-text-primary font-medium;
-  }
-</style>

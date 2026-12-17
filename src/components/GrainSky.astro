@@ -1,0 +1,622 @@
+---
+/**
+ * A printed night sky: a dark middle left free for words, banks of coral, pink and violet
+ * cloud in the two bottom corners, stars, and a few sparkles on the clouds. The grain
+ * moves, the clouds drift slowly, and some stars twinkle. Whatever is put inside sits in
+ * the middle.
+ *
+ * The clouds are pictures painted once by scripts/render-sky.mjs (public/images/sky/), so
+ * the page draws no filters. Everything that moves only moves or fades (no repainting), and
+ * stops while the sky is off screen or when the visitor asks for less motion.
+ *
+ * Themes: the sky comes in several colourings (data/sky-themes.ts; halo by default),
+ * named by data-sky-theme on <html>. Each has its own cloud pictures (sky/<theme>/) and
+ * sky colours (below). A page changes it with a grain-sky:theme event; the choice is kept
+ * in this browser (localStorage) and applied before the clouds first show.
+ *
+ * The page using it can size the cloud banks with --grain-sky-left and --grain-sky-right
+ * (widths), clear the stars from behind its words with --grain-sky-stars-mask (a mask
+ * image), and place what's inside with the sky's own padding and place-items.
+ */
+import { DEFAULT_SKY, skyFolder, skyThemes } from '@/data/sky-themes';
+
+interface Props {
+  class?: string;
+  /** The easter egg: the sparkles on the clouds are buttons, and a long press or a double
+      click on the clouds also opens the sky's themes (SkyThemes, by a grain-sky:open-themes
+      event) */
+  themes?: boolean;
+  /** Behind a whole page (the site's other pages): the night (stars, glow, grain) stays
+      fixed behind it as it scrolls, and the clouds sit at the foot of the page, below its
+      last words, with room kept for them */
+  page?: boolean;
+  /** How many stars */
+  stars?: number;
+}
+
+const { class: className, stars = 55, themes = false, page = false } = Astro.props;
+
+// The page is served with the default theme's clouds; the script under the sky swaps in
+// another theme's before they first show, if the visitor picked one
+const ids = skyThemes.map((theme) => theme.id);
+const folder = skyFolder(DEFAULT_SKY);
+
+// The same stars on every build
+let seed = 23;
+const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const field = Array.from({ length: stars }, (_, i) => ({
+  x: rand() * 1600,
+  y: rand() * 760,
+  // Small: most a pinpoint, a few a little brighter
+  r: 0.5 + rand() ** 3 * 0.9,
+  o: 0.35 + rand() * 0.6,
+  // One star in nine twinkles, each on its own beat
+  twinkle: i % 9 === 0 ? { delay: -rand() * 6, length: 3 + rand() * 4 } : null,
+}));
+
+// Sparkles on each bank of cloud, as a share of the bank's width and height, so they stay
+// on the clouds at every size and drift with them
+const sparkles = {
+  low: [],
+  left: [
+    { x: 10, y: 42, size: 3.8, delay: 0 },
+    { x: 13, y: 84, size: 3.2, delay: -1.7 },
+  ],
+  right: [
+    { x: 89, y: 55, size: 5, delay: -3.4 },
+    { x: 66, y: 88, size: 3.6, delay: -0.9 },
+  ],
+};
+const banks = [
+  { side: 'low', width: 1100, height: 300, sizes: '70vw' },
+  { side: 'left', width: 1000, height: 780, sizes: '62vw' },
+  { side: 'right', width: 760, height: 640, sizes: '47vw' },
+] as const;
+---
+
+<div class:list={['grain-sky', className, themes && 'grain-sky--themes', page && 'grain-sky--page']} data-grain-sky>
+  <!-- The picture, apart from the words, in three layers: the night (ground, glow, stars),
+       the clouds, the grain over both. It only moves by CSS, never by changing the page, so
+       glass over the sky (the homepage's bubble buttons) can take the night as a backdrop and
+       capture it once. -->
+  <div class="grain-sky__scene" data-grain-sky-scene aria-hidden="true">
+  <div class="grain-sky__night" aria-hidden="true">
+  <svg class="grain-sky__stars" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    {field.filter((star) => !star.twinkle).map((star) => <circle cx={star.x.toFixed(1)} cy={star.y.toFixed(1)} r={star.r.toFixed(2)} opacity={star.o.toFixed(2)} />)}
+  </svg>
+  {/* Twinkling stars are elements of their own, so fading them repaints nothing */}
+  {
+    field
+      .filter((star) => star.twinkle)
+      .map((star) => (
+        <span
+          class="grain-sky__twinkle"
+          style={`left: ${((star.x / 1600) * 100).toFixed(2)}%; top: ${((star.y / 900) * 100).toFixed(2)}%; animation-delay: ${star.twinkle!.delay.toFixed(2)}s; animation-duration: ${star.twinkle!.length.toFixed(2)}s`}
+          aria-hidden="true"
+        />
+      ))
+  }
+  </div>
+  </div>
+
+  <!-- The clouds: in the sky's frame, or at the foot of a page (page) -->
+  <div class="grain-sky__banks">
+  {
+    banks.map((bank) => (
+      <div class={`grain-sky__bank grain-sky__bank--${bank.side}`} data-sky-rise>
+        {/* Rises into place from below the sky's foot the first time it comes into view */}
+        <div class="grain-sky__rise">
+        <img
+          data-sky-bank={bank.side}
+          data-sky-width={bank.width}
+          src={`${folder}${bank.side}-${bank.width}.webp`}
+          srcset={`${folder}${bank.side}-${bank.width}.webp ${bank.width}w, ${folder}${bank.side}-${bank.width * 2}.webp ${bank.width * 2}w`}
+          sizes={bank.sizes}
+          width={bank.width}
+          height={bank.height}
+          alt=""
+          decoding="async"
+        />
+        {/* The span moves, not the svg: the browser can animate a span on its own layer,
+            but redraws an svg every frame */}
+        {sparkles[bank.side].map((s) => {
+          const style = `left: ${s.x}%; top: ${s.y}%; width: ${s.size}%; animation-delay: ${s.delay}s`;
+          const star = (
+            <svg viewBox="-1 -1 2 2" aria-hidden="true">
+              <path d="M0-1C.12-.28.28-.12 1 0 .28.12.12.28 0 1-.12.28-.28.12-1 0-.28-.12-.12-.28 0-1Z" />
+            </svg>
+          );
+          // With the easter egg, each sparkle is a button that opens the sky's themes
+          return themes ? (
+            <button type="button" class="grain-sky__sparkle" style={style} data-sky-secret aria-label="Change the sky's colours">
+              {star}
+            </button>
+          ) : (
+            <span class="grain-sky__sparkle" style={style} aria-hidden="true">
+              {star}
+            </span>
+          );
+        })}
+        </div>
+      </div>
+    ))
+  }
+
+  </div>
+
+  <div class="grain-sky__grain" aria-hidden="true"></div>
+
+  <div class="grain-sky__content"><slot /></div>
+</div>
+
+<!-- The theme kept in this browser, applied before the clouds first show -->
+<script is:inline define:vars={{ ids, fallback: DEFAULT_SKY }}>
+  let theme = fallback;
+  try {
+    theme = localStorage.getItem('sky-theme') || fallback;
+  } catch {}
+  if (!ids.includes(theme)) theme = fallback;
+  document.documentElement.dataset.skyTheme = theme;
+  if (theme !== fallback) {
+    const folder = theme === 'night' ? '/images/sky/' : `/images/sky/${theme}/`;
+    document.querySelectorAll('img[data-sky-bank]').forEach((img) => {
+      const base = `${folder}${img.dataset.skyBank}-`;
+      const width = Number(img.dataset.skyWidth);
+      img.srcset = `${base}${width}.webp ${width}w, ${base}${width * 2}.webp ${width * 2}w`;
+      img.src = `${base}${width}.webp`;
+    });
+  }
+</script>
+
+<style>
+  /* The theme's colours live on the page's root, so anything on the page can use them (and a
+     page under the sky takes its ground as its own colour, BaseLayout) */
+  /* Every theme's ground stays close to Dusk's near black (#0b0a0e, and #110f14 for the
+     middle's glow): each theme's own tint is mixed in at a fifth, so the sky behind the
+     words barely changes from theme to theme and they always read on it. The clouds, the
+     glow they give off, and the accents change in full */
+  :global(:root) {
+    --sky-ground: #0b0a0e;
+    --sky-ground-high: #110f14;
+    /* The default theme's (halo): a trace of deep navy */
+    --sky: color-mix(in oklab, var(--sky-ground) 80%, #0b0a1c);
+  }
+
+  .grain-sky {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    min-height: 480px;
+    place-items: center;
+    overflow: hidden;
+    background: var(--sky);
+    color: #f6ecdf;
+  }
+
+  .grain-sky__scene {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 70% at 50% 115%, var(--sky-glow-low) 0%, transparent 60%),
+      radial-gradient(80% 60% at 50% 30%, var(--sky-glow-high) 0%, transparent 70%),
+      var(--sky);
+  }
+
+  /* The sky behind each theme's clouds: its ground, a glow rising from the clouds, and a
+     lighter middle. And two of its clouds' colours for whatever's on the sky to pick up:
+     --sky-ink (their band) and --sky-glint (their lit tops), each light enough to read as
+     small text on the sky */
+  :global(:root) {
+    --sky-glow-low: #1c1f6b;
+    --sky-glow-high: color-mix(in oklab, var(--sky-ground-high) 70%, #121030);
+    --sky-ink: #6aaec4;
+    --sky-glint: #e4503a;
+  }
+
+  /* Night: near black, with a trace of violet */
+  :global(:root[data-sky-theme='night']) {
+    --sky: color-mix(in oklab, var(--sky-ground) 80%, #0c0a11);
+    --sky-glow-low: #1a1229;
+    --sky-glow-high: color-mix(in oklab, var(--sky-ground-high) 70%, #100d17);
+    --sky-ink: #ff62b6;
+    --sky-glint: #ff6b3d;
+  }
+
+  :global(:root[data-sky-theme='porto']) {
+    --sky: color-mix(in oklab, var(--sky-ground) 80%, #050a16);
+    --sky-glow-low: #0a1d3d;
+    --sky-glow-high: color-mix(in oklab, var(--sky-ground-high) 70%, #0a1222);
+    --sky-ink: #3a9be0;
+    --sky-glint: #f4f1ea;
+  }
+
+  :global(:root[data-sky-theme='aurora']) {
+    --sky: color-mix(in oklab, var(--sky-ground) 80%, #050c0c);
+    --sky-glow-low: #0b2622;
+    --sky-glow-high: color-mix(in oklab, var(--sky-ground-high) 70%, #081311);
+    --sky-ink: #2fd39a;
+    --sky-glint: #d9ff7a;
+  }
+
+  :global(:root[data-sky-theme='ember']) {
+    --sky: color-mix(in oklab, var(--sky-ground) 80%, #0e0908);
+    --sky-glow-low: #2a110e;
+    --sky-glow-high: color-mix(in oklab, var(--sky-ground-high) 70%, #170d0b);
+    --sky-ink: #ff6a2b;
+    --sky-glint: #ffcf3f;
+  }
+
+  :global(:root[data-sky-theme='dusk']) {
+    --sky: #0b0a0e;
+    --sky-glow-low: #1a1620;
+    --sky-glow-high: #110f14;
+    --sky-ink: #b49ab8;
+    --sky-glint: #cfae98;
+  }
+
+
+
+  .grain-sky__night {
+    position: absolute;
+    inset: 0;
+    mask-image: var(--grain-sky-stars-mask, none);
+  }
+
+  .grain-sky__stars {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: #f6ecdf;
+  }
+
+  .grain-sky__banks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .grain-sky__bank {
+    position: absolute;
+    bottom: -2%;
+    pointer-events: none;
+  }
+
+  .grain-sky__rise {
+    position: relative;
+  }
+
+  /* The sparkles over the clouds */
+  .grain-sky__bank img {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* Each bank overhangs the sky's sides by at least 26px, so its drift never shows an edge */
+  .grain-sky__bank--left {
+    left: min(-2%, -26px);
+    width: var(--grain-sky-left, max(62%, 300px));
+  }
+
+  .grain-sky__bank--right {
+    right: min(-2%, -26px);
+    width: var(--grain-sky-right, max(47%, 230px));
+  }
+
+  /* Behind the corners, along the bottom between them */
+  .grain-sky__bank--low {
+    left: calc((100% - var(--grain-sky-low, 70%)) / 2);
+    width: var(--grain-sky-low, 70%);
+  }
+
+  .grain-sky__twinkle {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    border-radius: 50%;
+    background: #f6ecdf;
+    box-shadow: 0 0 4px 1px rgb(246 236 223 / 0.4);
+  }
+
+  .grain-sky__sparkle {
+    position: absolute;
+    z-index: 2;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+  }
+
+  /* The easter egg: the clouds take clicks (a long press or a double click), and the sparkles
+     are buttons that look like nothing but sparkles, growing a little under the pointer */
+  .grain-sky--themes .grain-sky__bank {
+    pointer-events: auto;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  /* Clicks go through the picture to the bank (its long press) */
+  .grain-sky--themes .grain-sky__bank img {
+    pointer-events: none;
+    -webkit-user-drag: none;
+  }
+
+  /* The words over the sky let clicks through where they're empty, so they reach the clouds
+     (the page marks its real parts pointer-events: auto) */
+  .grain-sky--themes .grain-sky__content {
+    pointer-events: none;
+  }
+
+  /* A sparkle that opens the themes is drawn larger than the others (1.4 times), so it's
+     easier to spot and to hit; its twinkle moves transform, so the two don't clash */
+  button.grain-sky__sparkle {
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+    scale: 1.4;
+    -webkit-tap-highlight-color: transparent;
+    transition: scale 200ms var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    button.grain-sky__sparkle:hover {
+      scale: 1.7;
+    }
+  }
+
+  button.grain-sky__sparkle:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 4px;
+  }
+
+  .grain-sky__sparkle svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: #f6ecdf;
+  }
+
+  /* Overhangs the sky so it can jump about without showing an edge; faint, so its jumps
+     read as texture rather than flicker */
+  .grain-sky__grain {
+    position: absolute;
+    inset: -60px;
+    overflow: hidden;
+    background: url('/images/sky/grain.png');
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  /* ---------- Behind a page: the night and the grain fixed to the window, the clouds at the
+     foot of the page, with room kept under the last words for them ---------- */
+  .grain-sky--page {
+    /* Fewer stars behind the reading column (680px, centred), so none sits on a letter */
+    --grain-sky-stars-mask: linear-gradient(
+      90deg,
+      #000 calc(50% - 400px),
+      rgb(0 0 0 / 0.25) calc(50% - 340px),
+      rgb(0 0 0 / 0.25) calc(50% + 340px),
+      #000 calc(50% + 400px)
+    );
+    --grain-sky-left: max(34%, 230px);
+    --grain-sky-right: max(27%, 180px);
+    --grain-sky-low: 58%;
+    display: block;
+    min-height: 100vh;
+    /* Room for the tallest bank's clouds (the left one: 34% of the width, 0.78 as tall as
+       it's wide, its puffs starting a twelfth of the way down), and a small gap above them */
+    padding-bottom: max(190px, calc(24% + 16px));
+    color: inherit;
+  }
+
+  .grain-sky--page .grain-sky__scene,
+  .grain-sky--page .grain-sky__grain {
+    position: fixed;
+  }
+
+  /* Without the glow rising from the clouds: fixed to the window's foot, it would sit behind
+     the words, the clouds being at the page's end */
+  .grain-sky--page .grain-sky__scene {
+    background:
+      radial-gradient(80% 60% at 50% 30%, var(--sky-glow-high) 0%, transparent 70%),
+      var(--sky);
+  }
+
+  .grain-sky--page .grain-sky__banks {
+    inset: auto 0 0;
+    height: 0;
+  }
+
+  /* Behind a page the words end above the clouds, so they keep their clicks */
+  .grain-sky--page.grain-sky--themes .grain-sky__content {
+    pointer-events: auto;
+  }
+
+  .grain-sky__content {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+  }
+
+  /* Motion only while the sky is on screen, and never for visitors who ask for less */
+  @media (prefers-reduced-motion: no-preference) {
+    .grain-sky[data-on] .grain-sky__grain {
+      animation: grain-sky-grain 3.2s steps(1) infinite;
+    }
+
+    /* The clouds drift side to side and bob down and up, each on its own period, so the
+       two never stop together and the banks never move as one */
+    .grain-sky[data-on] .grain-sky__bank--left {
+      animation:
+        grain-sky-drift 26s ease-in-out infinite alternate,
+        grain-sky-bob 13s ease-in-out -4s infinite alternate;
+    }
+
+    .grain-sky[data-on] .grain-sky__bank--right {
+      animation:
+        grain-sky-drift 32s ease-in-out -11s infinite alternate-reverse,
+        grain-sky-bob 16s ease-in-out -9s infinite alternate;
+    }
+
+    .grain-sky[data-on] .grain-sky__bank--low {
+      animation:
+        grain-sky-drift 38s ease-in-out -20s infinite alternate,
+        grain-sky-bob 19s ease-in-out infinite alternate-reverse;
+    }
+
+    /* The clouds rise from below the sky's foot, the middle bank first, the first time they
+       come into view (the script marks each one data-in); held below until then */
+    .grain-sky__rise {
+      animation: grain-sky-rise 1600ms cubic-bezier(0.33, 1, 0.68, 1) both paused;
+    }
+
+    .grain-sky__bank--left .grain-sky__rise {
+      animation-delay: 140ms;
+    }
+
+    .grain-sky__bank--right .grain-sky__rise {
+      animation-delay: 280ms;
+    }
+
+    .grain-sky__bank[data-in] .grain-sky__rise {
+      animation-play-state: running;
+    }
+
+    .grain-sky[data-on] .grain-sky__twinkle {
+      animation-name: grain-sky-twinkle;
+      animation-timing-function: ease-in-out;
+      animation-iteration-count: infinite;
+    }
+
+    .grain-sky[data-on] .grain-sky__sparkle {
+      animation: grain-sky-sparkle 5s ease-in-out infinite;
+    }
+  }
+
+  @keyframes grain-sky-grain {
+    0% { transform: translate(0, 0); }
+    12% { transform: translate(-31px, 17px); }
+    25% { transform: translate(22px, -40px); }
+    37% { transform: translate(-48px, -9px); }
+    50% { transform: translate(37px, 29px); }
+    62% { transform: translate(-12px, 46px); }
+    75% { transform: translate(51px, -23px); }
+    87% { transform: translate(-27px, -52px); }
+  }
+
+  @keyframes grain-sky-drift {
+    from { transform: translateX(-24px); }
+    to { transform: translateX(24px); }
+  }
+
+  @keyframes grain-sky-rise {
+    from { translate: 0 100%; }
+  }
+
+  /* Down only: the clouds sit on the sky's foot, so rising would open a gap under them */
+  @keyframes grain-sky-bob {
+    from { translate: 0 0; }
+    to { translate: 0 12px; }
+  }
+
+  @keyframes grain-sky-twinkle {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 1; }
+  }
+
+  @keyframes grain-sky-sparkle {
+    0%, 100% { opacity: 0.95; transform: translate(-50%, -50%) scale(1); }
+    50% { opacity: 0.55; transform: translate(-50%, -50%) scale(0.7); }
+  }
+</style>
+
+<script>
+  import { skyThemes } from '@/data/sky-themes';
+  import { applySkyTheme } from '@/lib/sky-theme';
+
+  // Run the motion only while a sky is on screen
+  function watchSkies() {
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) (entry.target as HTMLElement).toggleAttribute('data-on', entry.isIntersecting);
+    });
+    document.querySelectorAll('[data-grain-sky]').forEach((sky) => observer.observe(sky));
+
+    // Let each bank of cloud rise once a fifth of it is in view
+    const rise = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.setAttribute('data-in', '');
+          rise.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.2 },
+    );
+    document.querySelectorAll('[data-sky-rise]:not([data-in])').forEach((bank) => rise.observe(bank));
+  }
+
+  watchSkies();
+  document.addEventListener('astro:page-load', watchSkies);
+
+  // The easter egg: a sparkle's click, or a long press or double click on the clouds, opens
+  // the sky's themes (SkyThemes listens)
+  function watchSecret() {
+    document.querySelectorAll<HTMLElement>('.grain-sky--themes:not([data-secret])').forEach((sky) => {
+      sky.dataset.secret = 'true';
+      // Where it was opened from, so the panel can open there
+      const open = (x: number, y: number) => document.dispatchEvent(new CustomEvent('grain-sky:open-themes', { detail: { x, y } }));
+      sky.addEventListener('click', (event) => {
+        const sparkle = (event.target as Element).closest<HTMLElement>('[data-sky-secret]');
+        if (!sparkle) return;
+        // From a keyboard the click has no position: open at the sparkle
+        if (event.detail === 0) {
+          const r = sparkle.getBoundingClientRect();
+          open(r.left + r.width / 2, r.top + r.height / 2);
+        } else open(event.clientX, event.clientY);
+      });
+      sky.querySelectorAll<HTMLElement>('.grain-sky__bank').forEach((bank) => {
+        bank.addEventListener('dblclick', (event) => {
+          event.preventDefault();
+          open(event.clientX, event.clientY);
+        });
+        // A long press: held still for half a second, then let go. It opens just after the
+        // release, as a panel opened while the press is held closes again on it (the release
+        // counts as a click outside the panel)
+        let pressed = 0;
+        let start: [number, number] = [0, 0];
+        bank.addEventListener('pointerdown', (event) => {
+          if ((event.target as Element).closest('[data-sky-secret]')) return;
+          start = [event.clientX, event.clientY];
+          pressed = event.timeStamp;
+        });
+        bank.addEventListener('pointermove', (event) => {
+          if (pressed && Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 8) pressed = 0;
+        });
+        bank.addEventListener('pointerup', (event) => {
+          if (pressed && event.timeStamp - pressed >= 500) window.setTimeout(() => open(event.clientX, event.clientY), 0);
+          pressed = 0;
+        });
+        for (const type of ['pointerleave', 'pointercancel']) bank.addEventListener(type, () => (pressed = 0));
+        bank.addEventListener('contextmenu', (event) => event.preventDefault());
+      });
+    });
+  }
+
+  watchSecret();
+  document.addEventListener('astro:page-load', watchSecret);
+
+  // A page asks for another theme: swap the cloud pictures and the sky's colours, and keep
+  // the choice
+  document.addEventListener('grain-sky:theme', (event) => {
+    const theme = (event as CustomEvent<string>).detail;
+    if (!skyThemes.some((sky) => sky.id === theme)) return;
+    try {
+      localStorage.setItem('sky-theme', theme);
+    } catch {}
+    applySkyTheme(document, theme);
+  });
+</script>

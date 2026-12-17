@@ -1,0 +1,1111 @@
+---
+/**
+ * Photos on a strip of 35mm film, as a carousel: one row of frames, side by side with no
+ * gap, so they make one strip, sprocket holes along both edges, the frame numbers (→12,
+ * →12A) printed along the bottom one and the stock's name and a barcode along the top,
+ * the start of the roll fogged orange where the light got in as it was loaded, and a frame
+ * left blank at its end. It's Blossom Carousel's snap example (as the work slideshow is):
+ * Blossom adds dragging with a mouse and keeps the snapping when you let go; on touch it's
+ * the native scroll.
+ *
+ * Each picture comes in as a negative and develops as it comes into view. A photo can be
+ * marked as a china marker would: circled as a pick, crossed out, a note written by it.
+ * Over a picture, a loupe magnifies it; a click opens it as a print, with its number,
+ * where and when, and its note. A counter under the strip, written by hand, says how far
+ * along the roll you are. Without script the pictures are simply positives, the marks drawn.
+ *
+ * It's drawn in millimetres of real film (35mm wide, a 36×24 frame every 38mm, eight
+ * holes to a frame) and scaled to --film-height: --mm is a millimetre at that size.
+ */
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
+
+interface Photo {
+  src: string | ImageMetadata;
+  alt: string;
+  /** Circled in red: a pick */
+  pick?: boolean;
+  /** Crossed out */
+  reject?: boolean;
+  /** Written by the frame, and under the print when it's opened */
+  note?: string;
+  /** Where and when, under the print when it's opened */
+  place?: string;
+  date?: string;
+}
+
+interface Props {
+  photos: Photo[];
+  /** The number on the first frame */
+  first?: number;
+  /** The film's name, printed along its top edge */
+  stock?: string;
+  /** Black-and-white film: the pictures in grey, the negatives without the orange mask */
+  mono?: boolean;
+  /** Changes how the film's edge catches the light, the frames sit and the marks are drawn */
+  seed?: number;
+  /** What the carousel is called, for screen readers */
+  label?: string;
+  class?: string;
+}
+
+const {
+  photos,
+  first = 1,
+  stock = 'KODAK PORTRA 400',
+  mono = false,
+  seed = 7,
+  label = 'Photos',
+  class: className,
+} = Astro.props;
+
+// A small seeded random, so the strip comes out the same each build
+let state = seed * 2654435761;
+const random = () => {
+  state = (state + 0x6d2b79f5) | 0;
+  let t = Math.imul(state ^ (state >>> 15), 1 | state);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const between = (a: number, b: number) => a + random() * (b - a);
+const round = (n: number) => Math.round(n * 1000) / 1000;
+
+// The film, in mm: a frame's length of it is 38mm, eight holes, so the holes run on
+// unbroken from one frame to the next
+const FILM = 35;
+const FRAME_W = 36;
+const FRAME_H = 24;
+const PITCH = 38;
+const HOLE = { pitch: 4.75, w: 1.98, h: 2.79, edge: 2.01 };
+
+// Each photo twice: for its frame, shown up to ~360px wide on a 2x screen, and as a print
+const sources = await Promise.all(
+  photos.map(async (photo) =>
+    typeof photo.src === 'string'
+      ? { frame: photo.src, print: photo.src }
+      : {
+          frame: (
+            await getImage({
+              src: photo.src,
+              width: 720,
+              format: 'webp',
+              quality: 82,
+            })
+          ).src,
+          print: (
+            await getImage({
+              src: photo.src,
+              width: 1800,
+              format: 'webp',
+              quality: 84,
+            })
+          ).src,
+        }
+  )
+);
+
+// A china-marker loop round a frame: a little more than once round, wobbling, opening out
+// as it goes, from wherever the hand started
+const loop = (cx: number, cy: number, rx: number, ry: number) => {
+  const turns = between(1.06, 1.16) * Math.PI * 2;
+  const from = between(0, Math.PI * 2);
+  const [a, b] = [between(0, 6), between(0, 6)];
+  const points = Array.from({ length: 57 }, (_, i) => {
+    const t = from + (i / 56) * turns;
+    const k =
+      1 +
+      0.035 * Math.sin(2 * t + a) +
+      0.025 * Math.sin(3 * t + b) +
+      (i / 56) * 0.05;
+    return [cx + Math.cos(t) * rx * k, cy + Math.sin(t) * ry * k];
+  });
+  let d = `M${round(points[0][0])} ${round(points[0][1])}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [x, y] = points[i];
+    const [nx, ny] = points[i + 1];
+    d += `Q${round(x)} ${round(y)} ${round((x + nx) / 2)} ${round((y + ny) / 2)}`;
+  }
+  return d;
+};
+
+// A stroke across, bowing a little
+const stroke = (x1: number, y1: number, x2: number, y2: number) => {
+  const bow = between(-1.2, 1.2);
+  const cx = (x1 + x2) / 2 - ((y2 - y1) / 30) * bow * 10;
+  const cy = (y1 + y2) / 2 + ((x2 - x1) / 30) * bow;
+  return `M${round(x1)} ${round(y1)}Q${round(cx)} ${round(cy)} ${round(x2)} ${round(y2)}`;
+};
+
+// The barcode along the top edge, the same every frame, as the film's is
+const bars = (() => {
+  let x = 0;
+  return Array.from({ length: 14 }, () => {
+    const w = random() < 0.5 ? 0.18 : 0.38;
+    const bar = { x: round(x), w };
+    x += w + (random() < 0.5 ? 0.2 : 0.42);
+    return bar;
+  });
+})();
+
+// The photos' frames, then one left unexposed at the end of the roll. Each is its
+// length of film, the picture a touch off centre in it
+const frames = Array.from({ length: photos.length + 1 }, (_, f) => {
+  const x = round(1 + between(-0.15, 0.15));
+  const y = round((FILM - FRAME_H) / 2 + between(-0.25, 0.25));
+  const photo = photos[f];
+  const cx = x + FRAME_W / 2;
+  const cy = y + FRAME_H / 2;
+  return {
+    index: f,
+    number: first + f,
+    x,
+    y,
+    // How brightly the edge catches the light along this frame's length
+    glint: round(between(0.25, 1)),
+    photo: photo && {
+      ...photo,
+      frame: sources[f].frame,
+      print: sources[f].print,
+      where: [photo.place, photo.date].filter(Boolean).join(' · '),
+      marks:
+        photo.pick || photo.reject || photo.note
+          ? {
+              pick: photo.pick ? loop(cx, cy, 20.5, 14.5) : undefined,
+              reject: photo.reject
+                ? [
+                    stroke(x + 3, y + 2.5, x + 33, y + 21.5),
+                    stroke(x + 33.5, y + 3, x + 2.5, y + 21),
+                  ]
+                : undefined,
+              note: photo.note
+                ? {
+                    text: photo.note,
+                    x: round(x + FRAME_W - 1),
+                    y: round(y + 1.2),
+                    tilt: round(between(-6, -2)),
+                  }
+                : undefined,
+            }
+          : undefined,
+    },
+  };
+});
+
+// Every instance's SVG ids apart from the others'
+const uid = `fs${seed}-${Math.random().toString(36).slice(2, 7)}`;
+
+const mm = (n: number) => `calc(${n} * var(--mm))`;
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+
+<!-- The edge print's face -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&display=swap"
+  rel="stylesheet"
+/>
+
+<!-- The film's drawing, shared by every frame: the holes, the light along its edge, its
+     texture, and the marker's waxy line -->
+<svg
+  class="film-strip__defs"
+  width="0"
+  height="0"
+  aria-hidden="true"
+  focusable="false"
+>
+  <defs>
+    <pattern
+      id={`${uid}-holes`}
+      width={HOLE.pitch}
+      height={FILM}
+      patternUnits="userSpaceOnUse"
+      x="0.9"
+    >
+      <rect
+        class="film-strip__hole"
+        x="0"
+        y={HOLE.edge}
+        width={HOLE.w}
+        height={HOLE.h}
+        rx="0.42"></rect>
+      <rect
+        class="film-strip__hole"
+        x="0"
+        y={FILM - HOLE.edge - HOLE.h}
+        width={HOLE.w}
+        height={HOLE.h}
+        rx="0.42"></rect>
+    </pattern>
+    <linearGradient id={`${uid}-glint`}>
+      <stop offset="0" stop-color="#f4ece0" stop-opacity="0.2"></stop>
+      <stop offset="0.35" stop-color="#f4ece0" stop-opacity="0.45"></stop>
+      <stop offset="0.7" stop-color="#f4ece0" stop-opacity="0.12"></stop>
+      <stop offset="1" stop-color="#f4ece0" stop-opacity="0.3"></stop>
+    </linearGradient>
+    <filter id={`${uid}-tooth`} x="0" y="0" width="100%" height="100%">
+      <feTurbulence
+        type="fractalNoise"
+        baseFrequency="0.6 0.08"
+        numOctaves="2"
+        seed={seed}></feTurbulence>
+      <feColorMatrix
+        values="0 0 0 0 0.7  0 0 0 0 0.66  0 0 0 0 0.6  0 0 0 0.6 -0.2"
+      ></feColorMatrix>
+    </filter>
+    <filter id={`${uid}-wax`} x="-5%" y="-20%" width="110%" height="140%">
+      <feTurbulence
+        type="fractalNoise"
+        baseFrequency="1.4"
+        numOctaves="2"
+        seed={seed + 5}
+        result="grain"></feTurbulence>
+      <feDisplacementMap
+        in="SourceGraphic"
+        in2="grain"
+        scale="0.45"
+        result="rough"></feDisplacementMap>
+      <feColorMatrix
+        in="grain"
+        values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -9 6.2"
+        result="gaps"></feColorMatrix>
+      <feComposite in="rough" in2="gaps" operator="in"></feComposite>
+    </filter>
+  </defs>
+</svg>
+
+<figure
+  class:list={['film-strip', className]}
+  style={`--mono: ${mono ? 1 : 0}`}
+  data-film-strip
+>
+  <div
+    class="film-strip__row"
+    role="region"
+    aria-label={label}
+    tabindex="0"
+    data-row
+  >
+    {
+      frames.map((frame) => (
+        <div class="film-strip__cell">
+          <svg
+            class="film-strip__base"
+            viewBox={`0 0 ${PITCH} ${FILM}`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <rect class="film-strip__celluloid" width={PITCH} height={FILM} />
+            <rect
+              width={PITCH}
+              height={FILM}
+              filter={`url(#${uid}-tooth)`}
+              opacity="0.06"
+            />
+            <rect width={PITCH} height={FILM} fill={`url(#${uid}-holes)`} />
+            <rect
+              width={PITCH}
+              height="0.22"
+              fill={`url(#${uid}-glint)`}
+              opacity={frame.glint}
+            />
+            <rect
+              y={FILM - 0.16}
+              width={PITCH}
+              height="0.16"
+              fill={`url(#${uid}-glint)`}
+              opacity={round(frame.glint * 0.4)}
+            />
+            <g class="film-strip__edge">
+              <path
+                d={`M4.9 ${FILM - 1.16}h1.45m-0.55 -0.5l0.55 0.5l-0.55 0.5`}
+              />
+              <text x="6.8" y={FILM - 0.5}>
+                {frame.number}
+              </text>
+              <path
+                d={`M22.1 ${FILM - 1.16}h1.45m-0.55 -0.5l0.55 0.5l-0.55 0.5`}
+              />
+              <text x="24" y={FILM - 0.5}>
+                {frame.number}A
+              </text>
+              {frame.index % 2 === 0 && (
+                <text class="film-strip__stock" x="7.6" y="1.62">
+                  {stock}
+                </text>
+              )}
+              {bars.map((bar) => (
+                <rect
+                  x={round(25.6 + bar.x)}
+                  y="0.45"
+                  width={bar.w}
+                  height="1.2"
+                />
+              ))}
+            </g>
+          </svg>
+
+          {frame.photo && (
+            <button
+              type="button"
+              class="film-strip__frame"
+              style={`left: ${mm(frame.x)}; top: ${mm(frame.y)}; width: ${mm(FRAME_W)}; height: ${mm(FRAME_H)}`}
+              data-frame={frame.index}
+              data-print={frame.photo.print}
+              data-alt={frame.photo.alt}
+              data-number={frame.number}
+              data-where={frame.photo.where || undefined}
+              data-note={frame.photo.note}
+              aria-label={`Photo ${frame.number}: ${frame.photo.alt}. Open`}
+            >
+              <img
+                src={frame.photo.frame}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                draggable="false"
+              />
+            </button>
+          )}
+
+          {/* The start of the roll, fogged where the light got in as it was loaded */}
+          {frame.index === 0 && (
+            <span
+              class="film-strip__leak"
+              style={`width: ${mm(PITCH * 2.2)}`}
+            />
+          )}
+
+          {/* The marker's marks, over the picture and past its frame */}
+          {frame.photo?.marks && (
+            <svg
+              class="film-strip__marks"
+              viewBox={`0 0 ${PITCH} ${FILM}`}
+              aria-hidden="true"
+            >
+              <g class="film-strip__mark" data-frame={frame.index}>
+                {/* The lines waxy; the writing clean enough to read */}
+                <g filter={`url(#${uid}-wax)`}>
+                  {frame.photo.marks.pick && (
+                    <path d={frame.photo.marks.pick} pathLength="1" />
+                  )}
+                  {frame.photo.marks.reject?.map((d) => (
+                    <path d={d} pathLength="1" />
+                  ))}
+                </g>
+                {frame.photo.marks.note && (
+                  <text
+                    x={frame.photo.marks.note.x}
+                    y={frame.photo.marks.note.y}
+                    transform={`rotate(${frame.photo.marks.note.tilt} ${frame.photo.marks.note.x} ${frame.photo.marks.note.y})`}
+                  >
+                    {frame.photo.marks.note.text}
+                  </text>
+                )}
+              </g>
+            </svg>
+          )}
+        </div>
+      ))
+    }
+  </div>
+
+  <!-- How far along the roll: the last frame in view, of how many -->
+  <figcaption class="film-strip__counter" aria-hidden="true">
+    <span data-counter>01</span> / {pad(photos.length)}
+  </figcaption>
+
+  <!-- The loupe, over a picture under the pointer -->
+  <span class="film-strip__loupe" aria-hidden="true" data-loupe></span>
+
+  <!-- A picture opened as a print -->
+  <dialog class="film-strip__lightbox" aria-label="Photo" data-lightbox>
+    <div class="film-strip__print">
+      <img alt="" data-print-img />
+      <p class="film-strip__caption">
+        <span class="film-strip__caption-number" data-print-number></span>
+        <span data-print-where></span>
+        <span class="film-strip__caption-note" data-print-note></span>
+      </p>
+    </div>
+    <button
+      type="button"
+      class="film-strip__nav film-strip__nav--prev"
+      aria-label="Previous photo"
+      data-print-prev
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"
+        ><path d="M15 5l-7 7 7 7"></path></svg
+      >
+    </button>
+    <button
+      type="button"
+      class="film-strip__nav film-strip__nav--next"
+      aria-label="Next photo"
+      data-print-next
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"
+        ><path d="M9 5l7 7-7 7"></path></svg
+      >
+    </button>
+    <button
+      type="button"
+      class="film-strip__nav film-strip__nav--close"
+      aria-label="Close"
+      data-print-close
+      autofocus
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"
+        ><path d="M6 6l12 12M18 6L6 18"></path></svg
+      >
+    </button>
+  </dialog>
+</figure>
+
+<script>
+  const ZOOM = 2.6;
+
+  async function setup(root: HTMLElement) {
+    if (root.dataset.bound) return;
+    root.dataset.bound = 'true';
+    const row = root.querySelector<HTMLElement>('[data-row]')!;
+    const cells = [...row.querySelectorAll<HTMLElement>('.film-strip__cell')];
+    const prints = [...row.querySelectorAll<HTMLElement>('.film-strip__frame')];
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const fine = window.matchMedia(
+      '(hover: hover) and (pointer: fine)'
+    ).matches;
+
+    // With script, the pictures start as negatives and develop
+    root.classList.add('is-live');
+
+    // ---------- Developing: each frame as it comes into view, the ones that come in
+    // together one after another ----------
+    let burst = 0;
+    let burstAt = 0;
+    const watcher = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const frame = entry.target as HTMLElement;
+          watcher.unobserve(frame);
+          const now = performance.now();
+          if (now - burstAt > 400) burst = 0;
+          burstAt = now;
+          const delay = still ? 0 : 150 + burst++ * 160;
+          window.setTimeout(() => {
+            root
+              .querySelectorAll(`[data-frame="${frame.dataset.frame}"]`)
+              .forEach((el) => el.classList.add('is-developed'));
+          }, delay);
+        }
+      },
+      { root: row, threshold: 0.4 }
+    );
+    prints.forEach((frame) => watcher.observe(frame));
+
+    // ---------- The counter: the last whole frame in view ----------
+    const counter = root.querySelector<HTMLElement>('[data-counter]')!;
+    let counting = 0;
+    const count = () => {
+      counting = 0;
+      const cell = cells[0].offsetWidth;
+      const at = Math.min(
+        prints.length,
+        Math.max(1, Math.floor((row.scrollLeft + row.clientWidth + 2) / cell))
+      );
+      counter.textContent = String(at).padStart(2, '0');
+    };
+    const recount = () => (counting ||= requestAnimationFrame(count));
+    row.addEventListener('scroll', recount, { passive: true });
+    new ResizeObserver(recount).observe(row);
+
+    // ---------- The loupe: the print under the pointer, magnified (the frame's picture
+    // until the print has loaded) ----------
+    const loupe = root.querySelector<HTMLElement>('[data-loupe]')!;
+    const loaded = new Set<string>();
+    const sharp = (frame: HTMLElement, fallback: string) => {
+      const print = frame.dataset.print;
+      if (!print) return fallback;
+      if (loaded.has(print)) return print;
+      const image = new Image();
+      image.onload = () => loaded.add(print);
+      image.src = print;
+      return fallback;
+    };
+    const hideLoupe = () => {
+      loupe.classList.remove('is-shown');
+      row.classList.remove('is-looking');
+    };
+    const look = (event: PointerEvent) => {
+      // Not while a button's held: that's a drag
+      if (event.buttons) return hideLoupe();
+      const frame = (event.target as Element).closest<HTMLElement>(
+        '.film-strip__frame.is-developed'
+      );
+      const img = frame?.querySelector('img');
+      if (!frame || !img?.naturalWidth) return hideLoupe();
+      const r = frame.getBoundingClientRect();
+      const box = root.getBoundingClientRect();
+      // Where the picture is drawn in its frame (it covers it)
+      const s = Math.max(
+        r.width / img.naturalWidth,
+        r.height / img.naturalHeight
+      );
+      const dw = img.naturalWidth * s;
+      const dh = img.naturalHeight * s;
+      const px = event.clientX - r.left - (r.width - dw) / 2;
+      const py = event.clientY - r.top - (r.height - dh) / 2;
+      const radius = loupe.offsetWidth / 2;
+      loupe.style.backgroundImage = `url("${sharp(frame, img.currentSrc)}")`;
+      loupe.style.backgroundSize = `${dw * ZOOM}px ${dh * ZOOM}px`;
+      loupe.style.backgroundPosition = `${radius - px * ZOOM}px ${radius - py * ZOOM}px`;
+      loupe.style.translate = `${event.clientX - box.left - radius}px ${event.clientY - box.top - radius}px`;
+      loupe.classList.add('is-shown');
+      row.classList.add('is-looking');
+    };
+    if (fine) {
+      row.addEventListener('pointermove', look);
+      row.addEventListener('pointerleave', hideLoupe);
+      row.addEventListener('pointerdown', hideLoupe);
+      row.addEventListener('scroll', hideLoupe, { passive: true });
+    }
+
+    // ---------- The print: a picture opened large, stepping through them ----------
+    const dialog = root.querySelector<HTMLDialogElement>('[data-lightbox]')!;
+    const printImg =
+      dialog.querySelector<HTMLImageElement>('[data-print-img]')!;
+    const printNumber = dialog.querySelector<HTMLElement>(
+      '[data-print-number]'
+    )!;
+    const printWhere = dialog.querySelector<HTMLElement>('[data-print-where]')!;
+    const printNote = dialog.querySelector<HTMLElement>('[data-print-note]')!;
+    let at = 0;
+    const show = (i: number) => {
+      at = (i + prints.length) % prints.length;
+      const frame = prints[at].dataset;
+      printImg.src = frame.print!;
+      printImg.alt = frame.alt!;
+      printNumber.textContent = `→${frame.number}`;
+      printWhere.textContent = frame.where ?? '';
+      printNote.textContent = frame.note ?? '';
+      dialog.classList.remove('is-turning');
+      void dialog.offsetWidth;
+      dialog.classList.add('is-turning');
+    };
+    prints.forEach((frame, i) =>
+      frame.addEventListener('click', () => {
+        hideLoupe();
+        show(i);
+        dialog.showModal();
+      })
+    );
+    dialog
+      .querySelector('[data-print-prev]')!
+      .addEventListener('click', () => show(at - 1));
+    dialog
+      .querySelector('[data-print-next]')!
+      .addEventListener('click', () => show(at + 1));
+    dialog
+      .querySelector('[data-print-close]')!
+      .addEventListener('click', () => dialog.close());
+    dialog.addEventListener(
+      'click',
+      (event) => event.target === dialog && dialog.close()
+    );
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowRight') show(at + 1);
+      if (event.key === 'ArrowLeft') show(at - 1);
+    });
+    // Closed on another picture: the strip comes round to it
+    dialog.addEventListener('close', () => {
+      prints[at].focus({ preventScroll: true });
+      prints[at].closest('.film-strip__cell')!.scrollIntoView({
+        behavior: still ? 'auto' : 'smooth',
+        block: 'nearest',
+        inline: 'nearest',
+      });
+    });
+
+    // ---------- Blossom: dragging with a mouse, snapping when let go. Touch devices
+    // scroll it natively, so it isn't loaded there ----------
+    if (!fine) return;
+    const [{ Blossom }] = await Promise.all([
+      import('@blossom-carousel/core'),
+      import('@blossom-carousel/core/style.css'),
+    ]);
+    if (!row.isConnected) return;
+    Blossom(row, { repeat: false }).init();
+  }
+
+  function initFilmStrips() {
+    document.querySelectorAll<HTMLElement>('[data-film-strip]').forEach(setup);
+  }
+
+  initFilmStrips();
+  document.addEventListener('astro:page-load', initFilmStrips);
+</script>
+
+<style>
+  .film-strip__defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+
+  .film-strip {
+    /* How tall the film is shown, from its container's width; everything is scaled from it */
+    --film-height: clamp(150px, 28cqw, 260px);
+    --mm: calc(var(--film-height) / 35);
+    --marker: #e2432f;
+    --develop: 1.8s cubic-bezier(0.5, 0, 0.25, 1);
+    position: relative;
+    margin: 0;
+    container-type: inline-size;
+  }
+
+  /* After Blossom Carousel's snap example: a row of grid columns, snapping, each frame
+     to the row's left edge. No gap: the frames are one strip */
+  .film-strip__row {
+    --snap-type: inline mandatory;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc(38 * var(--mm));
+    gap: 0;
+    overflow-x: auto;
+    overflow-y: clip;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: inline mandatory;
+    scrollbar-width: none;
+  }
+
+  .film-strip__row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .film-strip__row.is-looking {
+    cursor: none;
+  }
+
+  .film-strip__row:focus-visible {
+    outline: 1px solid var(--color-text-muted, #888);
+    outline-offset: 4px;
+  }
+
+  /* A frame's length of film */
+  .film-strip__cell {
+    position: relative;
+    height: var(--film-height);
+    scroll-snap-align: start;
+  }
+
+  .film-strip__base,
+  .film-strip__marks {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  /* Each frame's film runs a pixel under the next, so no hairline of the page shows
+     between them where their edges fall between pixels */
+  .film-strip__base {
+    width: calc(100% + 1px);
+  }
+
+  /* The marks run past their frame, over the next one's film */
+  .film-strip__marks {
+    z-index: 2;
+  }
+
+  /* The film's base, printed through */
+  .film-strip__celluloid {
+    fill: #282420;
+  }
+
+  /* The sprocket holes: darker than the base, their cut edge catching a little light */
+  .film-strip__hole {
+    fill: #141210;
+    stroke: rgb(240 230 215 / 0.07);
+    stroke-width: 0.14;
+  }
+
+  /* The edge print: the frame numbers, the stock and its barcode, light and a touch soft,
+     printed through the base */
+  .film-strip__edge {
+    fill: #e9e2d6;
+    stroke: #e9e2d6;
+    opacity: 0.82;
+    filter: blur(0.05px);
+  }
+
+  .film-strip__edge path {
+    fill: none;
+    stroke-width: 0.2;
+  }
+
+  .film-strip__edge rect {
+    stroke: none;
+    opacity: 0.75;
+  }
+
+  .film-strip__edge text {
+    stroke: none;
+    font-family:
+      'Barlow Condensed', 'DIN Condensed', 'Arial Narrow', sans-serif;
+    font-size: 1.75px;
+    font-weight: 600;
+    letter-spacing: 0.12px;
+  }
+
+  .film-strip__edge .film-strip__stock {
+    font-size: 1.3px;
+    letter-spacing: 0.3px;
+    opacity: 0.7;
+  }
+
+  /* A picture: printed a shade dark and warm, its edges falling off as a print's do */
+  .film-strip__frame {
+    position: absolute;
+    display: block;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    border-radius: calc(0.45 * var(--mm));
+    background: #0e0c0b;
+    cursor: inherit;
+  }
+
+  .film-strip__frame:focus-visible {
+    outline: 2px solid #e9e2d6;
+    outline-offset: 2px;
+  }
+
+  .film-strip__frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: invert(0) grayscale(var(--mono)) saturate(0.92) contrast(1.06)
+      brightness(0.9) sepia(0.08);
+    transition: filter var(--develop);
+  }
+
+  /* Its edges, and over a negative the film's orange mask */
+  .film-strip__frame::before,
+  .film-strip__frame::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .film-strip__frame::before {
+    background: #c8682a;
+    mix-blend-mode: multiply;
+    opacity: 0;
+    transition: opacity var(--develop);
+  }
+
+  .film-strip__frame::after {
+    box-shadow:
+      inset 0 0 calc(1.6 * var(--mm)) rgb(0 0 0 / 0.42),
+      inset 0 0 0 calc(0.12 * var(--mm)) rgb(0 0 0 / 0.35);
+  }
+
+  /* Not yet developed: the negative */
+  .film-strip.is-live .film-strip__frame:not(.is-developed) img {
+    filter: invert(1) grayscale(var(--mono)) saturate(0.75) contrast(0.85)
+      brightness(1.08) sepia(0);
+  }
+
+  .film-strip.is-live .film-strip__frame:not(.is-developed)::before {
+    opacity: calc(0.85 * (1 - var(--mono)));
+  }
+
+  /* The start of the roll, fogged: orange burning in from the end, a hot streak of yellow,
+     over the first frames */
+  .film-strip__leak {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        ellipse 60% 70% at 0% 35%,
+        rgb(255 214 140 / 0.75),
+        rgb(255 214 140 / 0) 70%
+      ),
+      radial-gradient(
+        ellipse 85% 120% at 0% 60%,
+        rgb(255 110 40 / 0.85),
+        rgb(255 80 30 / 0) 75%
+      ),
+      linear-gradient(90deg, rgb(255 90 30 / 0.35), rgb(255 90 30 / 0) 60%);
+    mix-blend-mode: screen;
+    opacity: calc(1 - var(--mono) * 0.6);
+  }
+
+  /* The china marker: red, waxy, drawn on as the frame develops */
+  .film-strip__mark {
+    fill: none;
+    stroke: var(--marker);
+    stroke-width: 0.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.92;
+  }
+
+  .film-strip__mark path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+    transition:
+      stroke-dashoffset 0.9s cubic-bezier(0.6, 0, 0.3, 1) 1.2s,
+      opacity 0s linear 1.2s;
+  }
+
+  .film-strip__mark path + path {
+    transition-delay: 1.75s;
+  }
+
+  .film-strip__mark text {
+    fill: var(--marker);
+    stroke: var(--marker);
+    stroke-width: 0.22;
+    font-family: 'Reenie Beanie', cursive;
+    font-size: 7px;
+    text-anchor: end;
+    dominant-baseline: hanging;
+    transition: opacity 0.6s ease 1.9s;
+  }
+
+  /* Not drawn yet: hidden too, or the line's round end shows as a dot */
+  .film-strip.is-live .film-strip__mark:not(.is-developed) path {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+
+  .film-strip.is-live .film-strip__mark:not(.is-developed) text {
+    opacity: 0;
+  }
+
+  /* The counter, written by hand under the strip's end */
+  .film-strip__counter {
+    margin-top: 10px;
+    text-align: right;
+    font-family: 'Reenie Beanie', cursive;
+    font-size: 22px;
+    line-height: 1;
+    color: var(--color-text-muted, #8a8580);
+    opacity: 0.8;
+    rotate: -1.5deg;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The loupe: a round lens in a dark rim, its glass catching the light */
+  .film-strip__loupe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    width: 168px;
+    height: 168px;
+    border-radius: 50%;
+    pointer-events: none;
+    background-color: #0e0c0b;
+    background-repeat: no-repeat;
+    box-shadow:
+      0 0 0 4px #1d1a17,
+      0 0 0 5px rgb(255 255 255 / 0.12),
+      0 18px 40px rgb(0 0 0 / 0.6),
+      inset 0 0 18px rgb(0 0 0 / 0.55);
+    filter: saturate(0.95) contrast(1.05) sepia(0.06) grayscale(var(--mono));
+    opacity: 0;
+    scale: 0.6;
+    transition:
+      opacity 0.18s ease,
+      scale 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+
+  .film-strip__loupe::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      circle at 32% 26%,
+      rgb(255 255 255 / 0.22),
+      rgb(255 255 255 / 0) 38%
+    );
+  }
+
+  .film-strip__loupe.is-shown {
+    opacity: 1;
+    scale: 1;
+  }
+
+  /* ---------- The print ---------- */
+  .film-strip__lightbox {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #ddd5c8;
+    overflow: hidden;
+  }
+
+  .film-strip__lightbox[open] {
+    display: grid;
+    place-items: center;
+  }
+
+  .film-strip__lightbox::backdrop {
+    background: rgb(12 10 9 / 0.9);
+    backdrop-filter: blur(8px);
+  }
+
+  .film-strip__print {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .film-strip__lightbox.is-turning .film-strip__print {
+    animation: film-strip-print 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @keyframes film-strip-print {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+      scale: 0.98;
+    }
+  }
+
+  .film-strip__print img {
+    display: block;
+    max-width: min(100vw - 152px, 1280px);
+    max-height: 78dvh;
+    border-radius: 2px;
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.06),
+      0 30px 80px rgb(0 0 0 / 0.6);
+    filter: grayscale(var(--mono)) saturate(0.95) contrast(1.04) sepia(0.05);
+  }
+
+  /* On a phone the print takes the width, the arrows over it */
+  @media (width < 640px) {
+    .film-strip__print img {
+      max-width: 100vw;
+      border-radius: 0;
+    }
+  }
+
+  .film-strip__caption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: 6px 18px;
+    margin: 0;
+    font-family: 'Reenie Beanie', cursive;
+    font-size: 26px;
+    line-height: 1;
+    rotate: -1deg;
+  }
+
+  .film-strip__caption-number {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    opacity: 0.7;
+  }
+
+  .film-strip__caption-note {
+    color: var(--marker);
+  }
+
+  .film-strip__caption span:empty {
+    display: none;
+  }
+
+  .film-strip__nav {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.06);
+    color: #ddd5c8;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+
+  .film-strip__nav:hover {
+    background: rgb(255 255 255 / 0.14);
+  }
+
+  .film-strip__nav:focus-visible {
+    outline: 2px solid #ddd5c8;
+    outline-offset: 2px;
+  }
+
+  .film-strip__nav svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .film-strip__nav--prev {
+    top: 50%;
+    left: 16px;
+    translate: 0 -50%;
+  }
+
+  .film-strip__nav--next {
+    top: 50%;
+    right: 16px;
+    translate: 0 -50%;
+  }
+
+  .film-strip__nav--close {
+    top: 16px;
+    right: 16px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .film-strip {
+      --develop: 0s linear;
+    }
+
+    .film-strip__mark path,
+    .film-strip__mark text,
+    .film-strip__loupe {
+      transition: none;
+    }
+
+    .film-strip__lightbox.is-turning .film-strip__print {
+      animation: none;
+    }
+  }
+</style>

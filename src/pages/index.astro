@@ -1,85 +1,1091 @@
 ---
+/**
+ * The homepage: one screen, a printed night sky (GrainSky) with clouds rising from the
+ * bottom. In the middle, who I am (my photo, name, role, a few lines, where I am and how
+ * to reach me), set left. Under it, a dim handwritten aside ("the long version is in my scrapbook",
+ * the last word circled) swaps it, in the same place, for the scrapbook, shut on its cover (Scrapbook, embedded: its pages turn here, the address
+ * stays). Back swaps it back. The URL keeps #scrapbook while the book shows, so coming back
+ * to it lands on it. At the top, where I am (Porto's weather and time), and
+ * under it, only while something plays, what I'm listening to on Spotify (NowPlaying). On a
+ * phone, or a screen too short for it, it grows and scrolls instead.
+ */
 import BaseLayout from '@layouts/BaseLayout.astro';
-import HeroCard from '@components/HeroCard.astro';
-import ProfileCard from '@components/ProfileCard.astro';
-import LocationCard from '@components/LocationCard.astro';
-import TechStackCard from '@components/TechStackCard.astro';
-import SpotifyCard from '@components/SpotifyCard.astro';
-import SocialLinks from '@components/SocialLinks.astro';
-import ProjectsCard from '@components/ProjectsCard.astro';
+import Link from '@components/Link.astro';
+import GrainSky from '@components/GrainSky.astro';
+import NowPlaying from '@components/NowPlaying.jsx';
+import BubbleButton from '@components/BubbleButton';
+import Scrapbook from '@components/scrapbook/Scrapbook.jsx';
+import { scrapbookVolume } from '@/data/scrapbook-volume';
+import scrapbookShapes from '@/data/scrapbook-images.json';
+import { LiquidGlassLogo } from '@components/liquid-glass-logo';
+
+// What the bubble buttons refract: the sky's picture layer, which never changes
+const BACKDROP = '.hero [data-grain-sky-scene]';
+
+// The buttons' look: 'grain', pills in the sky theme's colours under the clouds' grain
+// (.grain-button in global.css; plain HTML, no WebGL), or 'bubble', soap film (BubbleButton)
+const BUTTONS: 'grain' | 'bubble' = 'grain';
+
+
+// Claude Certified Architect, verified on Credly
+const CERT_URL = 'https://www.credly.com/badges/c21eb4a8-0dbb-4e35-9129-1d2027bd2f15/public_url';
+
+const EMAIL = 'palhais.diogo@gmail.com';
+
+// The aside that opens the scrapbook: its words, each a little off the line, as handwriting is
+// (how far each one turns, in degrees, and drops, in px)
+const ASIDE = [
+  { word: 'the', turn: -3, drop: 1 },
+  { word: 'long', turn: 2, drop: -1 },
+  { word: 'version', turn: -1, drop: 2 },
+  { word: 'is', turn: 3, drop: 0 },
+  { word: 'in', turn: -2, drop: 1 },
+  { word: 'my', turn: 2, drop: -1 },
+];
+
+// Where to reach me, in order: code, work, social, photos (email follows, as a copy link)
+const social = [
+  { href: 'https://github.com/diogopalhais', label: 'GitHub', brand: 'github' },
+  { href: 'https://linkedin.com/in/diogopalhais', label: 'LinkedIn', brand: 'linkedin' },
+  { href: 'https://twitter.com/diogopalhais', label: 'X', brand: 'x' },
+  { href: 'https://instagram.com/diogopalhais', label: 'Instagram', brand: 'instagram' },
+  { href: 'https://unsplash.com/@diogopalhais', label: 'Unsplash', brand: 'unsplash' },
+];
 ---
 
 <BaseLayout
+  bare
   title="Home"
-  description="Diogo Palhais - Senior Software Engineer based in Porto, Portugal. Full-stack and blockchain development with over a decade of experience."
+  description="Diogo Palhais, a Senior Software Engineer in Porto building dApps and web3 at Applied Blockchain and exploring AI agents. Claude Certified Architect."
 >
-  <section class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12 md:py-20">
-    
-    <!-- Bento Grid -->
-    <div class="bento-container">
-      
-      <!-- Row 1: Hero + Photo + Location -->
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-6 lg:grid-rows-2">
-        
-        <!-- Hero Card - Main -->
-        <div class="bento-card relative lg:col-span-4 lg:row-span-2">
-          <HeroCard />
-        </div>
-        
-        <!-- Profile Photo & Location Cards - Side by side on mobile -->
-        <div class="col-span-1 grid grid-cols-2 gap-4 lg:col-span-2 lg:grid-cols-1 lg:row-span-2">
-          <div class="bento-card">
-            <ProfileCard />
+  <div class="home">
+    <GrainSky class="hero" themes>
+      <div class="hero__inner">
+        <div class="hero__top reveal" style="--reveal-index: 6">
+          <!-- Back to the intro (an arrow alone), at the top left while the scrapbook shows -->
+          <div class="hero__back home-view" data-home-back hidden>
+            {
+              BUTTONS === 'grain' ? (
+                <button type="button" class="grain-button grain-button--cta grain-button--icon" data-home-show="intro" aria-label="Back" title="Back">
+                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                    <path d="M13 8H4M7.5 4.5 4 8l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </button>
+              ) : (
+                <BubbleButton client:load label="Back" arrow="back" backdrop={BACKDROP} show="intro" />
+              )
+            }
           </div>
-          <div class="bento-card">
-            <LocationCard />
+
+          <!-- How many have visited, and where the last visitor came from (filled by the visit
+               counter, lib/visits.ts, in BaseLayout); it gives this corner to Back -->
+          <p class="visits" data-visits hidden><span class="visits__last"></span><span class="visits__count"></span><span class="visits__me"></span></p>
+
+          <!-- Where I am: Porto's weather now as an icon (a pin until it's known) and its
+               time, a small squiggle, then the place (the script below fills them); under it,
+               only while something plays, what I'm listening to -->
+          <div class="where">
+          <p class="here">
+            <span class="here__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" />
+                <circle cx="12" cy="9.5" r="2.5" />
+              </svg>
+            </span>
+            <span class="sr-only here__words"></span>
+            <time class="clock" aria-label="Local time in Porto">--:--</time>
+            <svg class="here__doodle" viewBox="0 0 16 8" aria-hidden="true">
+              <path d="M1.5 4.6c1.6-2.4 3-2.5 4.3-.6s2.6 2 4 .1 2.9-2.2 4.7.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+            <span class="here__place">Porto, Portugal</span>
+          </p>
+          <div class="where__playing">
+            <NowPlaying client:idle />
+          </div>
           </div>
         </div>
-      </div>
-      
-      <!-- Row 2: Tech Stack Marquee -->
-      <div class="bento-card mt-4">
-        <TechStackCard />
-      </div>
-        
-      <!-- Row 3: Projects -->
-      <div class="bento-card mt-4">
-        <ProjectsCard />
-      </div>
-      
-      <!-- Row 4: Spotify & Connect -->
-      <div class="mt-4 flex flex-col gap-4 md:flex-row">
-        <div class="bento-card flex-1">
-          <SpotifyCard />
+
+        <div class="hero__main">
+          <!-- Who I am -->
+          <section class="hero__intro home-view" data-home-view="intro" aria-labelledby="intro-name">
+            <header class="intro__head">
+              <!-- My photo enters as a drop of liquid glass that settles into a glass tile, then
+                   the glass clears and leaves the photo. On a first visit that plays large in
+                   the middle of the screen, then the photo moves into its place as a 64px
+                   avatar and the words appear (the entrance, below). The photo's rounded square
+                   (profile-glass.webp) is baked into the image, as the glass follows its shape.
+                   The glass is drawn at its large size (a 144px photo: logoSize is the tile's
+                   edge, the photo 0.72 of it) and shown at 64/144 of it in place, so it stays
+                   sharp. Its canvas overhangs the avatar's box, to leave the glass room for its
+                   side reflections. -->
+              <span class="intro__avatar">
+                <LiquidGlassLogo
+                  client:load
+                  logo="/images/profile-glass.webp"
+                  ending="logo"
+                  logoColor="original"
+                  logoSize={144 / 0.72}
+                  logoScale={0.72}
+                  aria-label="Photo of Diogo Palhais"
+                  className="intro__glass"
+                  style={{ background: 'transparent', minHeight: 0 }}
+                />
+              </span>
+              <div class="intro__who reveal">
+                <h1 class="intro__name" id="intro-name">Diogo Palhais</h1>
+                <p class="intro__role">Senior Software Engineer</p>
+              </div>
+            </header>
+            <div class="intro__text">
+              <!-- One paragraph a theme: who I am, where I work, what I'm exploring -->
+              <p class="reveal" style="--reveal-index: 1">
+                A millennial and lifelong internet citizen, I've spent more than a decade building for the web, front to back.
+              </p>
+              <p class="reveal" style="--reveal-index: 2">
+                Currently I'm at <Link href="https://www.appliedblockchain.com/" brand="appliedblockchain">Applied Blockchain</Link>,
+                engineering dApps and other web3 products.
+              </p>
+              <p class="reveal" style="--reveal-index: 3">
+                Lately I've been exploring AI agents, the toolsets around them and the workflows they open up, and became a
+                <Link href={CERT_URL} brand="claude">Claude Certified Architect</Link> along the way.
+              </p>
+              <!-- Where to reach me: each network a link of its logo and the links' ↗ arrow, no name
+                   (the name is the link's name for screen readers and its tooltip), then the
+                   email (a click copies it) -->
+              <ul class="intro__links reveal" style="--reveal-index: 4" aria-label="Elsewhere">
+                {
+                  social.map((link) => (
+                    <li>
+                      <Link class="network" href={link.href} brand={link.brand} mono aria-label={link.label} title={link.label} />
+                    </li>
+                  ))
+                }
+                <li><Link href={`mailto:${EMAIL}`}>Send an email</Link></li>
+              </ul>
+              <!-- Everything else: the scrapbook, in this place. Asked for in a note in the
+                   margin, written by hand in a dim pencil: the words a little off the line, the
+                   last one circled in a loose loop that overshoots, and a small star scribbled
+                   beside it. The loop is drawn as the note appears, then the star. Pointing at
+                   it, the pencil darkens, the loop is drawn again and the star becomes a little
+                   open book. Its words are its name; the doodles are hidden from screen readers -->
+              <div class="intro__more reveal" style="--reveal-index: 5">
+                <button type="button" class="aside" data-home-show="scrapbook" aria-controls="home-scrapbook">
+                  {ASIDE.map(({ word, turn, drop }) => <span class="aside__word" style={`rotate: ${turn}deg; translate: 0 ${drop}px`}>{word}</span>)}
+                  <span class="aside__word aside__circled" style="rotate: -2deg">
+                    scrapbook
+                    <svg class="aside__loop" viewBox="0 0 130 46" preserveAspectRatio="none" aria-hidden="true">
+                      <path pathLength="1" d="M17 33C6 22 22 8 58 5c34-3 66 4 68 18 2 15-30 21-62 20C32 42 5 37 6 25 7 15 27 9 47 7" />
+                      <path class="aside__again" pathLength="1" d="M40 9c24-5 62-4 78 4 10 6 9 16-4 22" />
+                    </svg>
+                  </span>
+                  <svg class="aside__star" viewBox="0 0 16 16" aria-hidden="true">
+                    <path class="aside__star-mark" d="M8.4 1.6 7.6 14.2M2.2 5.4l11.9 5.3M2.6 10.9 13.4 4.6" />
+                    <path class="aside__book" d="M8.1 4.6C6.2 3.1 3.7 2.9 1.6 3.5l.3 9.1c2.1-.6 4.3-.3 6.2 1.1 1.9-1.4 4.2-1.8 6.3-1.2l-.1-9.1c-2.1-.5-4.4-.2-6.2 1.2Zm0 .1-.1 8.9" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Everything else: the scrapbook -->
+          <section class="hero__sections home-view" id="home-scrapbook" data-home-view="scrapbook" aria-label="Scrapbook" hidden>
+            <div class="shelf">
+              <div class="shelf__book">
+                <Scrapbook client:idle volume={scrapbookVolume} shapes={scrapbookShapes} start={0} embedded />
+              </div>
+            </div>
+          </section>
         </div>
-        <div class="bento-card flex-1">
-          <SocialLinks />
-        </div>
       </div>
-      
-    </div>
-    
-  </section>
+    </GrainSky>
+
+    <!-- The entrance, on a first visit only (not a move within the site, nor for visitors
+         who ask for less motion, nor straight to the scrapbook): marked before the first paint,
+         so the words never show early. The photo's glass stands in the middle of the screen
+         until the script below moves it into place. -->
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        const home = document.querySelector('.home');
+        if (!home || root.classList.contains('is-navigating') || location.hash.startsWith('#scrapbook')) return;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        home.setAttribute('data-entrance', '');
+        const box = home.querySelector('.intro__avatar').getBoundingClientRect();
+        home.style.setProperty('--entrance-x', `${innerWidth / 2 - (box.left + box.width / 2)}px`);
+        home.style.setProperty('--entrance-y', `${innerHeight / 2 - (box.top + box.height / 2)}px`);
+      })();
+    </script>
+  </div>
 </BaseLayout>
 
 <style>
-  .bento-card {
-    opacity: 0;
-    transform: translateY(36px);
+  /* ---------- The sky: the whole first screen ---------- */
+  /* At least a screen tall; exactly one where there's room for everything (from 1024 by
+     700), so the page doesn't scroll. The clouds stay low, under the words and the book,
+     and no stars sit behind the words. */
+  :global(.home .grain-sky.hero) {
+    --grain-sky-left: max(40%, 220px);
+    --grain-sky-right: max(31%, 170px);
+    --grain-sky-low: 60%;
+    --grain-sky-stars-mask: radial-gradient(ellipse 60% 34% at 50% 32%, transparent 55%, #000 100%);
+    min-height: 100svh;
+    place-items: stretch;
   }
-  
-  :global(.bento-card.animate) {
-    animation: fadeSlideUp 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  }
-  
-  @media (prefers-reduced-motion: reduce) {
-    .bento-card {
-      opacity: 1;
-      transform: none;
+
+  /* On a wide screen the clouds are kept low, under the words and the book */
+  @media (width >= 1024px) {
+    :global(.home .grain-sky.hero) {
+      --grain-sky-left: 30%;
+      --grain-sky-right: 26%;
+      --grain-sky-low: 64%;
+      --grain-sky-stars-mask: radial-gradient(ellipse 30% 34% at 50% 36%, transparent 55%, #000 100%);
     }
-    
-    :global(.bento-card.animate) {
+  }
+
+  @media (width >= 1024px) and (height >= 700px) {
+    :global(.home .grain-sky.hero) {
+      height: 100svh;
+    }
+
+    /* While the board shows, the page grows to hold it if it can't fit (it's scaled to fit,
+       down to 60%), the clouds under it */
+    :global(.home .grain-sky.hero:has(.hero__sections:not([hidden]))) {
+      height: auto;
+    }
+  }
+
+  /* Clicks pass through the empty parts to the sky (its easter egg); the real parts take them */
+  .hero__inner,
+  .hero__main {
+    pointer-events: none;
+  }
+
+  .hero__top,
+  .hero__intro,
+  .hero__sections {
+    pointer-events: auto;
+  }
+
+  .hero__inner {
+    display: grid;
+    min-height: 100svh;
+    grid-template-rows: auto 1fr;
+    gap: 32px;
+    padding: 16px 20px 120px;
+  }
+
+  @media (width >= 1024px) {
+    .hero__inner {
+      height: 100%;
+      min-height: 0;
+      padding: 24px 48px clamp(96px, 15svh, 150px);
+    }
+  }
+
+  /* ---------- The one container: every piece of content (the top row, the intro, the scrapbook)
+     shares its width and its edges, the intro's column, centred; only the sky's clouds go
+     past it ---------- */
+  .home {
+    --home-width: 680px;
+  }
+
+  /* ---------- Top row: Back at the container's left edge while the scrapbook shows, where I am
+     at its right ---------- */
+  .hero__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    /* Back's height, so the place doesn't move when Back comes and goes */
+    min-height: 44px;
+    justify-content: space-between;
+    gap: 10px 20px;
+    width: min(100%, var(--home-width));
+    margin-inline: auto;
+  }
+
+  /* Porto's weather and time, then the place: the sky theme's band colour (GrainSky's
+     --sky-ink) mixed into the sky itself, quiet, an aside rather than something to read
+     first. At 17px it isn't large text, so it needs 4.5:1 against the sky: 85% is the least
+     that keeps that in every theme. The weather icon keeps the weather's own colours (below) */
+  .where {
+    position: relative;
+    margin-inline-start: auto;
+  }
+
+  /* The visits: quiet, as what's playing is, at the left of the top row. Its parts run on
+     with a dot between them; on a phone, only the count */
+  /* (it gives way to the place: shorter, and cut with an ellipsis, rather than pushing the
+     place onto a line of its own) */
+  .visits {
+    /* (from nothing, taking the room the place leaves: a row wraps by its items' first
+       widths, before any shrinks) */
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin: 0;
+    font-size: 14px;
+    line-height: 22px;
+    white-space: nowrap;
+    color: color-mix(in oklab, #fff 46%, var(--sky));
+    font-variant-numeric: tabular-nums;
+  }
+
+  .visits > span:empty {
+    display: none;
+  }
+
+  /* A dot between the parts there are */
+  .visits__last:not(:empty) + .visits__count::before,
+  .visits__count + .visits__me:not(:empty)::before {
+    content: '·';
+    margin-inline: 0.5em;
+  }
+
+  /* Back takes the corner while the scrapbook shows */
+  .hero__back:not([hidden]) ~ .visits {
+    display: none;
+  }
+
+  @media (width < 640px) {
+    .visits .visits__last {
+      display: none;
+    }
+    .visits__last:not(:empty) + .visits__count::before {
+      content: none;
+    }
+  }
+
+  /* What's playing hangs under the line, right-aligned, out of the flow: the page doesn't move
+     when a song starts or stops (the gap under the top row has room for it) */
+  .where__playing {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+  }
+
+  .here {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-title);
+    font-size: 17px;
+    line-height: 22px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: color-mix(in oklab, var(--sky-ink) 85%, var(--sky));
+  }
+
+  .here__icon {
+    display: inline-flex;
+    flex: none;
+  }
+
+  /* The time sits under the place: Allo Medium, not the round bold */
+  .here .clock {
+    font-family: 'Allo', var(--font-title);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: inherit;
+  }
+
+  /* A small hand-drawn squiggle between the time and the place, fainter than both
+     (decoration, hidden from screen readers) */
+  .here__doodle {
+    flex: none;
+    width: 14px;
+    height: 7px;
+    margin-inline: 2px;
+    color: color-mix(in oklab, var(--sky-ink) 45%, var(--sky));
+    transform: rotate(-6deg);
+  }
+
+  /* The weather's own colours, on any sky: a yellow sun and bolt, a pale moon, white clouds,
+     blue rain. Each part of the icon (the script below) sets its colour, and its fills and
+     strokes follow it */
+  .here__icon :global(.w-sun),
+  .here__icon :global(.w-bolt) {
+    color: #ffc93c;
+  }
+  .here__icon :global(.w-moon) {
+    color: #f4ead0;
+  }
+  .here__icon :global(.w-cloud) {
+    color: #e6e9ef;
+  }
+  .here__icon :global(.w-fog) {
+    color: #a7aebb;
+  }
+  .here__icon :global(.w-rain) {
+    color: #5aafff;
+  }
+  .here__icon :global(.w-snow) {
+    color: #ffffff;
+  }
+
+  .here__icon :global(svg) {
+    width: 20px;
+    height: 20px;
+  }
+
+
+
+  /* ---------- The words in the middle, above the clouds ---------- */
+  .hero__main {
+    display: grid;
+    place-items: center;
+    width: 100%;
+  }
+
+  /* ---------- Intro: a centred block, its text set left ---------- */
+  .hero__intro {
+    width: min(100%, var(--home-width));
+  }
+
+  .intro__head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  /* The avatar's place in the row: 64px. The glass canvas is drawn for a 144px photo
+     (396 by 312, the room the glass needs around it), centred on the avatar and shown at
+     64/144 of its size */
+  .intro__avatar {
+    position: relative;
+    z-index: 2;
+    width: 64px;
+    height: 64px;
+    flex: none;
+  }
+
+  .intro__avatar :global(.intro__glass) {
+    position: absolute;
+    top: -124px;
+    left: -166px;
+    width: 396px;
+    height: 312px;
+    overflow: visible;
+    scale: calc(64 / 144);
+  }
+
+  /* ---------- The entrance: the photo's glass plays large in the middle of the screen;
+     everything else waits until it has moved into place ---------- */
+  .home[data-entrance] .intro__avatar :global(.intro__glass) {
+    translate: var(--entrance-x, 0) var(--entrance-y, 0);
+    scale: 1;
+  }
+
+  .home[data-entrance] .intro__who,
+  .home[data-entrance] .intro__text,
+  .home[data-entrance] .hero__top {
+    opacity: 0;
+  }
+
+  /* The words' own reveals wait too, and play once the photo has nearly landed */
+  .home[data-entrance] .reveal,
+  .home[data-landing] .reveal {
+    animation: none;
+  }
+
+  .home[data-landing] .intro__who,
+  .home[data-landing] .intro__text,
+  .home[data-landing] .hero__top {
+    opacity: 0;
+  }
+
+  /* The name stays over the glass's reflections as they pass */
+  .intro__who {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .intro__name {
+    font-family: var(--font-title);
+    font-size: 30px;
+    line-height: 36px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .intro__role {
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 500;
+    color: var(--color-muted-foreground);
+  }
+
+  /* The paragraphs, one a theme, 12px apart, set flush left */
+  /* The site's body text (18px on 29px, regular), as on every other page */
+  .intro__text {
+    font-size: 18px;
+    line-height: 29px;
+    font-weight: 400;
+    color: var(--color-muted-foreground);
+  }
+
+  /* The networks' logos and the email, side by side, spaced apart */
+  .intro__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    margin-top: 20px;
+    text-align: start;
+  }
+
+  /* A network: a link as the others, its logo 22px and its arrow, no name */
+  .intro__links :global(.network .brand-logo) {
+    width: 22px;
+    height: 22px;
+    margin-inline-end: 2px;
+    vertical-align: -6px;
+  }
+
+  .intro__text p + p {
+    margin-top: 12px;
+  }
+
+  /* A link and the full stop after it stay on one line */
+  .nowrap {
+    white-space: nowrap;
+  }
+
+  .clock {
+    font-variant-numeric: tabular-nums;
+    color: var(--color-foreground);
+  }
+
+  /* ---------- The aside that opens the scrapbook ---------- */
+  /* Set well apart from the links above, and in a little, as a note written in the margin
+     afterwards: an aside, not one more of them */
+  .intro__more {
+    margin-top: 48px;
+    padding-inline-start: 24px;
+  }
+
+  /* Written in pencil, dimmed: white mixed into the sky, 55% (4.7:1 on every theme's sky, so
+     it still reads), and the doodles fainter (40%, decoration). The whole line leans a little,
+     each word on its own turn and drop. Pointing at it, the pencil darkens a step */
+  .aside {
+    --pencil: color-mix(in oklab, #ededed 55%, var(--sky));
+    --doodle: color-mix(in oklab, #ededed 40%, var(--sky));
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    /* Room between the lines, when it wraps, for the loop round the last word */
+    gap: 0.4em 0.28em;
+    padding: 6px 4px;
+    border: 0;
+    background: none;
+    font-family: var(--font-hand);
+    font-size: 30px;
+    line-height: 1;
+    font-weight: 400;
+    color: var(--pencil);
+    cursor: pointer;
+    rotate: -3deg;
+    transform-origin: left center;
+    transition: color 200ms ease;
+  }
+
+  .aside__word {
+    display: inline-block;
+  }
+
+  /* The circled word, and the loop round it: wider and taller than the word, overshooting
+     where the pencil came back round */
+  .aside__circled {
+    position: relative;
+    margin-inline-start: 0.42em;
+  }
+
+  .aside__loop {
+    position: absolute;
+    inset: -0.42em -0.5em -0.34em -0.42em;
+    width: calc(100% + 0.92em);
+    height: calc(100% + 0.76em);
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .aside__loop path,
+  .aside__star path {
+    fill: none;
+    stroke: var(--doodle);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke 200ms ease;
+  }
+
+  /* The pencil went round a second time along the top, lighter */
+  .aside__loop .aside__again {
+    stroke-width: 1;
+    opacity: 0.7;
+  }
+
+  /* The star, scribbled small beside the loop, a little high. Under it, drawn in the same
+     place, a little open book, hidden until the note is pointed at */
+  .aside__star {
+    width: 17px;
+    height: 17px;
+    margin-inline-start: 0.5em;
+    align-self: flex-start;
+    rotate: 12deg;
+    overflow: visible;
+  }
+
+  .aside__star path {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+      opacity 200ms ease,
+      scale 240ms cubic-bezier(0.2, 0, 0, 1),
+      rotate 240ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .aside__book {
+    opacity: 0;
+    scale: 0.6;
+    rotate: -20deg;
+  }
+
+  @media (hover: hover) {
+    .aside:hover {
+      --pencil: color-mix(in oklab, #ededed 72%, var(--sky));
+      --doodle: color-mix(in oklab, #ededed 55%, var(--sky));
+    }
+
+    .aside:hover .aside__star-mark {
+      opacity: 0;
+      scale: 0.6;
+      rotate: 40deg;
+    }
+
+    .aside:hover .aside__book {
+      opacity: 1;
+      scale: 1;
+      rotate: -12deg;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* As the note appears (after the words above it), the pencil draws the loop round
+       "scrapbook", then adds the star. They wait for the entrance as the words do, and draw
+       again whenever the intro comes back */
+    .aside__loop path {
+      stroke-dasharray: 1;
+      animation: aside-loop 640ms cubic-bezier(0.4, 0, 0.2, 1) 480ms backwards;
+    }
+
+    .aside__loop .aside__again {
+      animation-duration: 260ms;
+      animation-delay: 1080ms;
+    }
+
+    .aside__star {
+      animation: aside-star 220ms ease-out 1240ms backwards;
+    }
+
+    .home[data-entrance] .aside__loop path,
+    .home[data-landing] .aside__loop path,
+    .home[data-entrance] .aside__star,
+    .home[data-landing] .aside__star {
+      animation: none;
+    }
+  }
+
+  /* Pointing at it draws the loop again, from where the pencil started */
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .aside:hover .aside__loop path {
+      animation: aside-loop 520ms cubic-bezier(0.4, 0, 0.2, 1) both;
+    }
+
+    .aside:hover .aside__loop .aside__again {
+      animation-duration: 240ms;
+      animation-delay: 420ms;
+    }
+  }
+
+  @keyframes aside-star {
+    from {
+      opacity: 0;
+      scale: 0.4;
+    }
+  }
+
+  @keyframes aside-loop {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .aside:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 6px;
+    border-radius: 6px;
+  }
+
+  /* ---------- Back: the grain button a size up ---------- */
+  .grain-button--cta {
+    font-size: 16px;
+  }
+
+  /* ---------- The scrapbook: as tall as the room under the top row, wider than the
+     intro, centred in the page ---------- */
+  .hero__sections {
+    width: min(100%, 1200px);
+  }
+
+  /* While the book shows, it takes all the room under the top row */
+  .hero__inner:has(.hero__sections:not([hidden])) .hero__main {
+    place-items: stretch center;
+  }
+
+  .shelf {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    height: 100%;
+    min-height: 360px;
+  }
+
+  .shelf__book {
+    height: 100%;
+    min-width: 0;
+  }
+
+  @media (max-width: 899px) {
+    .shelf {
+      grid-template-columns: minmax(0, 1fr);
+      height: auto;
+      gap: 0;
+    }
+
+    .shelf__book {
+      height: min(680px, 88svh);
+    }
+  }
+
+  /* While the book shows, it fits the screen, the page needs no scrolling, and it stays in
+     the sky: the clouds under it keep their room (they grow with the screen's width), with a
+     margin over them */
+  .hero__inner:has(.hero__sections:not([hidden])) {
+    gap: 0;
+    padding-bottom: 16px;
+  }
+
+  @media (width >= 900px) {
+    .hero__inner:has(.hero__sections:not([hidden])) {
+      padding-bottom: calc(var(--clouds-height) + 28px);
+      --clouds-height: 9vw;
+    }
+
+    /* and some sky over it, under the top row */
+    .hero__inner:has(.hero__sections:not([hidden])) .shelf {
+      padding-top: clamp(20px, 5svh, 56px);
+    }
+  }
+
+  /* ---------- Swapping views: both take the same place; the one leaving fades up and
+     out, the one coming fades up and in ---------- */
+  .home-view {
+    grid-area: 1 / 1;
+  }
+
+  .home-view[hidden] {
+    display: none;
+  }
+
+  .home-view.is-leaving {
+    animation: home-view-out 200ms cubic-bezier(0.55, 0, 1, 0.45) forwards;
+    pointer-events: none;
+  }
+
+  .home-view.is-entering {
+    animation: home-view-in 380ms var(--ease-reveal) backwards;
+  }
+
+  @keyframes home-view-out {
+    to {
+      opacity: 0;
+      translate: 0 -10px;
+    }
+  }
+
+  @keyframes home-view-in {
+    from {
+      opacity: 0;
+      translate: 0 14px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .home-view.is-leaving,
+    .home-view.is-entering {
       animation: none;
     }
   }
 </style>
+
+<script>
+  // Porto's local time, hours and minutes, checked every few seconds
+  function initClock() {
+    const clock = document.querySelector<HTMLTimeElement>('.home .clock');
+    if (!clock || clock.dataset.bound) return;
+    clock.dataset.bound = 'true';
+    const format = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', hour12: false });
+    const tick = () => {
+      if (!clock.isConnected) return;
+      clock.textContent = format.format(new Date());
+      window.setTimeout(tick, 5000);
+    };
+    tick();
+  }
+
+  // ---------- The intro and the scrapbook, swapped in one place ----------
+  const HASH = '#scrapbook';
+  const OUT_MS = 200;
+
+  /** Shows one view (intro or scrapbook), animated or at once */
+  function showView(name: string, animate: boolean) {
+    const home = document.querySelector<HTMLElement>('.home');
+    const next = home?.querySelector<HTMLElement>(`[data-home-view="${name}"]`);
+    const current = home?.querySelector<HTMLElement>('[data-home-view]:not([hidden])');
+    if (!next || next === current) return;
+
+    // Remember the scrapbook in the URL (no new history entry), for the way back from a page
+    // (the book's own place, #scrapbook/<spread>, is kept: the book writes it as it turns)
+    history.replaceState(history.state, '', name === 'scrapbook' ? (location.hash.startsWith(HASH) ? location.hash : HASH) : location.pathname + location.search);
+    // (and the book, still open where it was left, puts its place back: Back had cleared it)
+    if (name === 'scrapbook') dispatchEvent(new Event('scrapbook:shown'));
+
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Back, in the top row, comes and goes with the scrapbook
+    const back = home!.querySelector<HTMLElement>('[data-home-back]');
+    const leaving = [current, name === 'intro' ? back : null].filter((el): el is HTMLElement => Boolean(el));
+    const entering = [next, name === 'scrapbook' ? back : null].filter((el): el is HTMLElement => Boolean(el));
+    const swap = () => {
+      for (const el of leaving) {
+        el.hidden = true;
+        el.classList.remove('is-leaving');
+      }
+      for (const el of entering) el.hidden = false;
+      if (animate && !reduce) {
+        for (const el of entering) {
+          el.classList.add('is-entering');
+          window.setTimeout(() => el.classList.remove('is-entering'), 400);
+        }
+      }
+      // The button pressed is gone: focus moves to the one that swaps back
+      if (animate) (name === 'scrapbook' ? back : next)?.querySelector<HTMLElement>('[data-home-show]')?.focus({ preventScroll: true });
+    };
+    if (!current || !animate || reduce) return swap();
+    for (const el of leaving) el.classList.add('is-leaving');
+    window.setTimeout(swap, OUT_MS);
+  }
+
+  function initViews() {
+    const home = document.querySelector<HTMLElement>('.home');
+    if (!home || home.dataset.views) return;
+    home.dataset.views = 'true';
+    // The buttons are islands; a click on one is caught here, even before it hydrates
+    home.addEventListener('click', (event) => {
+      const button = (event.target as Element).closest<HTMLElement>('[data-home-show]');
+      if (button) showView(button.dataset.homeShow!, true);
+    });
+    if (location.hash.startsWith(HASH)) showView('scrapbook', false);
+  }
+
+  // An address in the book typed while on the homepage shows the book; the book opens at the
+  // place itself. (Once for the window: it does nothing on a page without the book)
+  window.addEventListener('hashchange', () => {
+    if (!location.hash.startsWith(HASH) || !document.querySelector('[data-home-view="scrapbook"]')) return;
+    showView('scrapbook', true);
+  });
+
+  // Coming back to /#scrapbook from another page, the book shows before the swap, so the
+  // page doesn't flash the intro first
+  document.addEventListener('astro:before-swap', (event) => {
+    if (!event.to.hash.startsWith(HASH)) return;
+    const doc = event.newDocument;
+    doc.querySelector<HTMLElement>('[data-home-view="intro"]')?.setAttribute('hidden', '');
+    doc.querySelector<HTMLElement>('[data-home-view="scrapbook"]')?.removeAttribute('hidden');
+    doc.querySelector<HTMLElement>('[data-home-back]')?.removeAttribute('hidden');
+  });
+
+  // ---------- The entrance (marked by the inline script under the sky) ----------
+  // The glass has done its visible work this long after it starts drawing (its last
+  // ripples, up to liquid-glass-logo's 1.75s finish, play out on the way); the photo
+  // then moves straight into place
+  const GLASS_MS = 1500;
+  const HOLD_MS = 0;
+  const MOVE_MS = 600;
+
+  function initEntrance() {
+    const home = document.querySelector<HTMLElement>('.home[data-entrance]');
+    const glass = home?.querySelector<HTMLElement>('.intro__glass');
+    // Once per page (it's called on load and again on Astro's page-load)
+    if (!home || home.dataset.entranceBound) return;
+    home.dataset.entranceBound = 'true';
+    if (!glass) return home.removeAttribute('data-entrance');
+
+    // Keep the glass in the middle of the screen if the window changes size meanwhile
+    const centre = () => {
+      const box = home.querySelector('.intro__avatar')!.getBoundingClientRect();
+      home.style.setProperty('--entrance-x', `${innerWidth / 2 - (box.left + box.width / 2)}px`);
+      home.style.setProperty('--entrance-y', `${innerHeight / 2 - (box.top + box.height / 2)}px`);
+    };
+    addEventListener('resize', centre);
+
+    let started = false;
+    const move = () => {
+      if (started) return;
+      started = true;
+      removeEventListener('resize', centre);
+      centre();
+      const from = { translate: `${home.style.getPropertyValue('--entrance-x')} ${home.style.getPropertyValue('--entrance-y')}`, scale: '1' };
+      // In place (the attribute off), the glass sits where the CSS puts it
+      home.removeAttribute('data-entrance');
+      glass.animate([from, { translate: '0px 0px', scale: String(64 / 144) }], {
+        duration: MOVE_MS,
+        easing: 'cubic-bezier(0.65, 0, 0.25, 1)',
+      });
+      // The words come in as the photo lands, once it is nearly its own size
+      home.setAttribute('data-landing', '');
+      window.setTimeout(() => home.removeAttribute('data-landing'), MOVE_MS * 0.8);
+    };
+
+    // Start the clock when the glass starts drawing. Without WebGL it shows the plain
+    // photo at once (its fallback), so that only holds a moment; if neither happens in
+    // a while, the photo moves anyway
+    const ready = () => glass.hasAttribute('data-liquid-glass-ready');
+    const plain = () => Boolean(glass.querySelector('.liquid-glass-logo-fallback'));
+    let waiting = true;
+    const check = () => {
+      if (!waiting || !(ready() || plain())) return;
+      waiting = false;
+      watch.disconnect();
+      window.setTimeout(move, ready() ? GLASS_MS + HOLD_MS : 400);
+    };
+    const watch = new MutationObserver(check);
+    watch.observe(glass, { attributes: true, attributeFilter: ['data-liquid-glass-ready'], childList: true });
+    check();
+    window.setTimeout(() => {
+      if (!waiting) return;
+      waiting = false;
+      watch.disconnect();
+      move();
+    }, 8000);
+  }
+
+  // ---------- Porto's weather now, from Open-Meteo (no key; only Porto's coordinates are
+  // sent), kept for a quarter of an hour in this browser's session ----------
+  const WEATHER_URL =
+    'https://api.open-meteo.com/v1/forecast?latitude=41.15&longitude=-8.61&current=temperature_2m,weather_code,is_day&timezone=Europe%2FLisbon';
+  const WEATHER_KEY = 'porto-weather';
+  const WEATHER_FOR = 15 * 60 * 1000;
+
+  type Weather = { at: number; temp: number; code: number; day: boolean };
+
+  // Filled, rounded glyphs in the text's colour, in the manner of Apple's weather symbols
+  // (drawn here: Apple's own are only licensed for its platforms). Where one shape sits over
+  // another (a cloud over the sun, a bolt under a cloud), a thin gap is cut between them.
+  const svg = (body: string) => `<svg viewBox="0 0 24 24" fill="currentColor">${body}</svg>`;
+  const RAYS = (cx: number, cy: number, inner: number, outer: number) =>
+    Array.from({ length: 8 }, (_, i) => {
+      const a = (i * Math.PI) / 4;
+      const p = (r: number) => `${(cx + Math.cos(a) * r).toFixed(2)} ${(cy + Math.sin(a) * r).toFixed(2)}`;
+      return `M${p(inner)}L${p(outer)}`;
+    }).join('');
+  const SUN = (cx: number, cy: number, r: number) =>
+    `<g class="w-sun"><circle cx="${cx}" cy="${cy}" r="${r}"/><path d="${RAYS(cx, cy, r + 2, r + 3.8)}" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>`;
+  // A whole cloud, and one higher up, for rain and snow to fall from
+  const CLOUD = 'M7 19.5h10.2a4.3 4.3 0 0 0 .7-8.55A6.2 6.2 0 0 0 6 9.7a4.95 4.95 0 0 0 1 9.8Z';
+  const HIGH_CLOUD = 'M7 15h10.2a4.1 4.1 0 0 0 .6-8.15A6 6 0 0 0 6.1 5.5 4.75 4.75 0 0 0 7 15Z';
+  const SMALL_CLOUD = 'M10.6 21h7.6a3.5 3.5 0 0 0 .5-6.96A4.9 4.9 0 0 0 9.4 13.9a3.6 3.6 0 0 0 1.2 7.1Z';
+  // Each part carries a w-* class, which gives it the weather's colour (the page's styles)
+  const lines = (d: string, part: string) =>
+    `<path class="${part}" d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`;
+  const cloud = (d: string, extra = '') => `<path class="w-cloud" d="${d}"${extra}/>`;
+  const ICONS = {
+    sun: svg(SUN(12, 12, 4.6)),
+    moon: svg('<path class="w-moon" d="M14.4 3.2a8.8 8.8 0 1 0 6.4 13.3 7 7 0 0 1-6.4-13.3Z"/>'),
+    partly: svg(
+      `<mask id="here-sun"><rect width="24" height="24" fill="#fff"/><path d="${SMALL_CLOUD}" stroke="#000" stroke-width="3"/></mask>` +
+        `<g mask="url(#here-sun)">${SUN(8.6, 8.6, 3.5)}</g>${cloud(SMALL_CLOUD)}`
+    ),
+    cloud: svg(cloud(CLOUD)),
+    fog: svg(`${cloud(HIGH_CLOUD)}${lines('M5 18.5h14M7.5 21.5h9', 'w-fog')}`),
+    drizzle: svg(`${cloud(HIGH_CLOUD)}<g class="w-rain"><circle cx="8.5" cy="19" r="1.2"/><circle cx="12.5" cy="21" r="1.2"/><circle cx="16.5" cy="19" r="1.2"/></g>`),
+    rain: svg(`${cloud(HIGH_CLOUD)}${lines('M8.6 17.6 7.6 20.6M12.6 17.6l-1 3M16.6 17.6l-1 3', 'w-rain')}`),
+    snow: svg(`${cloud(HIGH_CLOUD)}<g class="w-snow"><circle cx="8" cy="18.5" r="1.3"/><circle cx="12" cy="20.5" r="1.3"/><circle cx="16" cy="18.5" r="1.3"/><circle cx="10" cy="22.4" r="1.1"/><circle cx="14" cy="22.4" r="1.1"/></g>`),
+    storm: svg(
+      `<mask id="here-cloud"><rect width="24" height="24" fill="#fff"/><path d="M13 13.2 9.6 18.6h2.8l-1.6 4.4 4.9-6.4h-2.9l1.8-3.4Z" stroke="#000" stroke-width="2.6" stroke-linejoin="round"/></mask>` +
+        `${cloud(HIGH_CLOUD, ' mask="url(#here-cloud)"')}<path class="w-bolt" d="M13 13.2 9.6 18.6h2.8l-1.6 4.4 4.9-6.4h-2.9l1.8-3.4Z"/>`
+    ),
+  };
+
+  /** The WMO weather code, as an icon and words */
+  function describe(code: number, day: boolean): [string, string] {
+    if (code === 0) return [day ? ICONS.sun : ICONS.moon, 'Clear'];
+    if (code <= 2) return [ICONS.partly, 'Partly cloudy'];
+    if (code === 3) return [ICONS.cloud, 'Cloudy'];
+    if (code <= 48) return [ICONS.fog, 'Fog'];
+    if (code <= 57) return [ICONS.drizzle, 'Drizzle'];
+    if (code <= 67 || (code >= 80 && code <= 82)) return [ICONS.rain, 'Rain'];
+    if (code <= 77 || code === 85 || code === 86) return [ICONS.snow, 'Snow'];
+    return [ICONS.storm, 'Thunderstorm'];
+  }
+
+  async function readWeather(): Promise<Weather | null> {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(WEATHER_KEY) ?? 'null') as Weather | null;
+      if (kept && Date.now() - kept.at < WEATHER_FOR) return kept;
+    } catch {}
+    try {
+      const response = await fetch(WEATHER_URL, { signal: AbortSignal.timeout(6000) });
+      if (!response.ok) return null;
+      const { current } = await response.json();
+      const weather = { at: Date.now(), temp: Math.round(current.temperature_2m), code: current.weather_code, day: current.is_day === 1 };
+      try {
+        sessionStorage.setItem(WEATHER_KEY, JSON.stringify(weather));
+      } catch {}
+      return weather;
+    } catch {
+      return null;
+    }
+  }
+
+  // The weather's icon takes the pin's place; its words (and the temperature) are for screen
+  // readers and the tooltip
+  async function initWeather() {
+    const here = document.querySelector<HTMLElement>('.home .here');
+    if (!here || here.dataset.bound) return;
+    here.dataset.bound = 'true';
+    const weather = await readWeather();
+    if (!weather || !here.isConnected) return;
+    const [icon, words] = describe(weather.code, weather.day);
+    here.querySelector('.here__icon')!.innerHTML = icon;
+    here.querySelector('.here__words')!.textContent = `${words}, ${weather.temp} degrees.`;
+    here.title = `${words}, ${weather.temp}°C`;
+  }
+
+  function init() {
+    initClock();
+    initWeather();
+    initViews();
+    initEntrance();
+  }
+
+  init();
+  document.addEventListener('astro:page-load', init);
+</script>

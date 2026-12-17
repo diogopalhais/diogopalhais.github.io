@@ -1,0 +1,192 @@
+---
+/**
+ * The crate's label, set as stepped blocks: the name (and count) in marker on one
+ * block, a short note in felt-tip on another under it, each block hugging its line
+ * and shifted along a little so the pair steps like a stack. Stuck on slightly crooked.
+ * The label and each line of writing carry their own transition names, so on
+ * navigation they travel separately between the shelf and the crate page.
+ */
+/** What a sticker needs: a crate, or anything shaped like one with a plain count */
+export interface StickerData {
+  id: string;
+  label: string;
+  tilt: number;
+  description: string;
+  count?: number;
+  entries?: unknown[];
+}
+
+interface Props {
+  crate: StickerData;
+  class?: string;
+  style?: string;
+}
+
+const { crate, class: className, style } = Astro.props;
+const count = crate.count ?? crate.entries?.length;
+// How far the name's block steps in from the note's: no two crates step the same way
+const step = ((crate.tilt + 4) * 0.36).toFixed(2);
+---
+
+<span
+  class:list={['sticker', className]}
+  style={`--label-tilt: ${crate.tilt}deg; --step: ${step}em; view-transition-class: crate-part; ${style ?? ''}`}
+  transition:name={`crate-${crate.id}-sticker`}
+  transition:animate="initial"
+>
+  <span class="sticker__row">
+    <span class="sticker__name" style="view-transition-class: crate-part" transition:name={`crate-${crate.id}-name`} transition:animate="initial">{crate.label}</span>
+    {count !== undefined && (
+      <span class="sticker__count" style="view-transition-class: crate-part" transition:name={`crate-${crate.id}-count`} transition:animate="initial">{count}</span>
+    )}
+  </span>
+  <span class="sticker__desc" style="view-transition-class: crate-part" transition:name={`crate-${crate.id}-desc`} transition:animate="initial">{crate.description}</span>
+</span>
+
+<style>
+  @reference "../../styles/global.css";
+
+  .sticker {
+    @apply flex flex-col items-start leading-none;
+    rotate: var(--label-tilt);
+    color: #22201c;
+    /* One shadow round the stepped outline, so the blocks read as a single label */
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+  }
+
+  /* Each line on its own flat block, as wide as its words */
+  .sticker__row,
+  .sticker__desc {
+    @apply px-[0.5em];
+    background: #eee6d2;
+  }
+
+  /* Name, with the count jotted beside it */
+  .sticker__row {
+    @apply flex items-baseline gap-[0.6em] pt-[0.22em] pb-[0.12em];
+    margin-left: var(--step);
+  }
+
+  .sticker__name,
+  .sticker__count {
+    font-family: 'Permanent Marker', cursive;
+  }
+
+  .sticker__name {
+    @apply text-[1.35em] lowercase;
+  }
+
+  .sticker__count {
+    @apply text-[1.05em] opacity-70;
+  }
+
+  /* The note, in a thinner felt-tip; overlaps a hair so no seam shows between blocks */
+  .sticker__desc {
+    @apply -mt-px pt-[0.12em] pb-[0.08em] text-[1.25em] whitespace-nowrap;
+    font-family: 'Reenie Beanie', cursive;
+    color: rgb(34 32 28 / 0.85);
+  }
+</style>
+
+<!-- Lives here because the sticker is on both the shelf and every crate page -->
+<style is:global>
+  /* ---------- Shelf <-> crate page choreography ---------- */
+  /* Crate plastic grows into the page header; the 3D crate hands over to the band on the way */
+  ::view-transition-group(.crate-shell),
+  ::view-transition-group(.crate-part) {
+    animation-duration: 0.55s;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Each picture keeps its own shape while the box between them changes: no squashing */
+  ::view-transition-old(.crate-shell),
+  ::view-transition-new(.crate-shell) {
+    height: 100%;
+    object-fit: contain;
+  }
+
+  ::view-transition-old(.crate-shell) {
+    animation: crate-vt-out 0.22s ease-out both;
+  }
+
+  ::view-transition-new(.crate-shell) {
+    object-fit: cover;
+    animation: crate-vt-in 0.26s ease-out 0.04s both;
+  }
+
+  /* The crates that weren't picked have nowhere to go: they leave with the page */
+  ::view-transition-old(.crate-shell):only-child {
+    animation: crate-vt-out 0.14s ease-in both;
+  }
+
+  /* ...and on the way back they're already on the shelf when the page clears */
+  ::view-transition-new(.crate-shell):only-child {
+    animation: crate-vt-in 0.2s ease-out 0.1s both;
+  }
+
+  /* The page around the crate doesn't cross-fade through the next one: it clears out first */
+  ::view-transition-old(root) {
+    animation: crate-vt-out 0.16s ease-in both;
+  }
+
+  ::view-transition-new(root) {
+    animation: crate-vt-in 0.2s ease-out 0.1s both;
+  }
+
+  /* A crate that exists on only one page is layered after everything else, which would bury
+     the sticker flying onto it: stickers always ride above crates */
+  ::view-transition-group(.crate-part) {
+    z-index: 1;
+  }
+
+  /* Sticker parts are the same picture at both ends: no crossfade, just travel */
+  ::view-transition-old(.crate-part) {
+    animation: none;
+    opacity: 0;
+  }
+
+  ::view-transition-new(.crate-part) {
+    animation: none;
+  }
+
+  /* Stickers on the crates that weren't picked go and come with their crates */
+  ::view-transition-old(.crate-part):only-child {
+    opacity: 1;
+    animation: crate-vt-out 0.14s ease-in both;
+  }
+
+  ::view-transition-new(.crate-part):only-child {
+    animation: crate-vt-in 0.2s ease-out 0.1s both;
+  }
+
+  /* The tray rises out of the crate as the page arrives, and sinks back on the way out */
+  @keyframes crate-tray-in {
+    from {
+      opacity: 0;
+      transform: translateY(48px);
+    }
+  }
+
+  @keyframes crate-tray-out {
+    to {
+      opacity: 0;
+      transform: translateY(32px);
+    }
+  }
+
+  @keyframes crate-vt-out {
+    to { opacity: 0; }
+  }
+
+  @keyframes crate-vt-in {
+    from { opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation: none !important;
+    }
+  }
+</style>

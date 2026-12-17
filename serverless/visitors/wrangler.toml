@@ -1,0 +1,17 @@
+name = "visitors"
+main = "index.js"
+compatibility_date = "2026-10-01"
+
+# Sites allowed to read and count (comma separated); any http://localhost port is allowed too
+[vars]
+ALLOWED_ORIGINS = "https://diogopalhais.xyz,https://diogopalhais.github.io"
+
+# One Durable Object holds the count and the last visitor's place, so simultaneous visits
+# are counted one after the other and none are lost. SQLite-backed: on the free plan
+[[durable_objects.bindings]]
+name = "COUNTER"
+class_name = "VisitorCounter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VisitorCounter"]

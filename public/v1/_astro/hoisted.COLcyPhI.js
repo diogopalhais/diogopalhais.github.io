@@ -1,0 +1,1 @@
+import"./Header.astro_astro_type_script_index_0_lang.CnThwxI9.js";function e(){const t=document.getElementById("local-time");if(t){const n=t.dataset.timezone||"Europe/Lisbon",o=new Date,i={hour:"2-digit",minute:"2-digit",hour12:!1,timeZone:n};t.textContent=o.toLocaleTimeString("en-GB",i)}}e();setInterval(e,1e3);

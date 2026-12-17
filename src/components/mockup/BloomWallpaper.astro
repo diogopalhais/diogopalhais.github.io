@@ -1,0 +1,45 @@
+---
+/**
+ * The desktops' wallpaper (WindowsDesktop, MacDesktop): deep blue, a glow in the middle and
+ * a bloom of light fanned out from it. It covers its box, cropped to fill it.
+ */
+interface Props {
+  /** Prefixes its gradients' and filter's ids, so two on one page don't share them */
+  id: string;
+  class?: string;
+}
+
+const { id, class: className } = Astro.props;
+---
+
+<svg class={className} viewBox="0 0 1366 768" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id={`${id}-sky`} x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#021034" />
+      <stop offset="0.55" stop-color="#0a3f9a" />
+      <stop offset="1" stop-color="#03163f" />
+    </linearGradient>
+    <radialGradient id={`${id}-glow`} cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#9fd6ff" stop-opacity="0.9" />
+      <stop offset="0.45" stop-color="#3d8fff" stop-opacity="0.45" />
+      <stop offset="1" stop-color="#0a3f9a" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id={`${id}-petal`} x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#cfeaff" stop-opacity="0.75" />
+      <stop offset="1" stop-color="#1f6fe0" stop-opacity="0.05" />
+    </linearGradient>
+    <filter id={`${id}-soft`} x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" />
+    </filter>
+  </defs>
+  <rect width="1366" height="768" fill={`url(#${id}-sky)`} />
+  <ellipse cx="683" cy="400" rx="560" ry="380" fill={`url(#${id}-glow)`} />
+  <!-- The bloom: folds of light fanned out from the middle -->
+  <g filter={`url(#${id}-soft)`} transform="translate(683 410)">
+    {
+      [-58, -28, 0, 28, 58].map((turn, i) => (
+        <ellipse cx="250" cy="0" rx="300" ry={70 - Math.abs(i - 2) * 12} fill={`url(#${id}-petal)`} transform={`rotate(${turn - 90}) translate(-40 0)`} />
+      ))
+    }
+  </g>
+</svg>
