@@ -25,25 +25,27 @@ const fullTitle = title === 'Home' ? 'Diogo Palhais - Senior Software Engineer' 
 <!-- Global Metadata -->
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Always a night sky: dark controls and scrollbars from the start, and the browser's bar in
+     the sky's colour (the same near-black, #0a0a0e to #0c0a0d, in every theme) -->
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#0b0a11" />
 <meta name="generator" content={Astro.generator} />
 
 <!-- Icons: my photo, as on the homepage (made from images/profile-glass.webp) -->
 <link rel="icon" type="image/png" href="/favicon.png" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
-<!-- Fonts: Allo to read and for display, with tabular figures for numbers (self-hosted,
-     global.css; its regular weight preloaded, as the first screen is set in it); Barlow
-     Condensed for the packaging labels (crates, the announcement); Permanent Marker for the
-     crates' names and the section headings; Reenie Beanie for the few things still written
-     by hand. Code uses the system's monospace -->
+<!-- Fonts, all self-hosted (global.css): Allo to read and for display, with tabular figures
+     for numbers (its regular weight preloaded, as the first screen is set in it); Permanent
+     Marker for the scrapbook's headings; Reenie Beanie for what is written by hand. Code
+     uses the system's monospace -->
 <link rel="preload" href="/fonts/allo/Allo-Regular.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Permanent+Marker&family=Reenie+Beanie&display=swap" />
 
 <!-- Canonical URL -->
 <link rel="canonical" href={canonicalURL} />
 {markdownURL && <link rel="alternate" type="text/markdown" href={markdownURL} />}
+<!-- The site's index for AI agents (llms.txt v2: found by this link, not by guessing) -->
+<link rel="describedby" type="text/markdown" href="/llms.txt" />
 
 <!-- Primary Meta Tags -->
 <title>{fullTitle}</title>

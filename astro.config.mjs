@@ -8,6 +8,8 @@ import rehypeBrands from './src/lib/rehype-brands.ts';
 import { scrapbookEditor } from './scripts/scrapbook-editor/save.mjs';
 // A Markdown copy of each page, for AI agents (served by serverless/markdown)
 import { markdownCopies } from './scripts/markdown-copies.mjs';
+// The old addresses and where they lead (also served as 301s by serverless/markdown)
+import { redirects } from './src/data/redirects.mjs';
 
 /**
  * The first version of the site is saved as plain files in public/v1/ (scripts/snapshot-v1.mjs).
@@ -34,18 +36,7 @@ export default defineConfig({
   site: 'https://diogopalhais.xyz',
   base: '/',
   integrations: [mdx(), sitemap(), react(), markdownCopies()],
-  redirects: {
-    // The now page is gone: what I'm listening to is on the homepage, the rest in the scrapbook
-    '/now': '/',
-    // The stuff pinboard is gone: its things are in the homepage's scrapbook
-    '/stuff': '/#scrapbook',
-    // The projects now live on the work crate's page
-    '/projects': '/work',
-    // Who I am, what I use and what I watch moved into the homepage's scrapbook
-    '/watching': '/#scrapbook/media',
-    '/whoami': '/#scrapbook/whoami',
-    '/uses': '/#scrapbook/hardware',
-  },
+  redirects,
   vite: {
     plugins: [v1Archive, scrapbookEditor, tailwindcss()],
     // A build keeps its own cache: sharing the dev server's (node_modules/.vite) empties it

@@ -10,6 +10,10 @@
  * that aren't open are marked inert as well as aria-hidden: those are kept, they are content.
  *
  * Not copied: the first site (v1/), pages that only redirect, and the 404 page.
+ *
+ * It also writes /llms.txt: the site's name and summary (the homepage's description), then
+ * every copied page, linked at its own address with its description: the top-level pages
+ * first, then the pages under each of them (a project under /work/) under its name.
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
@@ -92,7 +96,38 @@ function toMarkdown(html, url) {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
   const quote = (text) => JSON.stringify(text);
-  return `---\ntitle: ${quote(title)}\ndescription: ${quote(description)}\nurl: ${url}\n---\n\n${body}\n`;
+  return { title, description, url, markdown: `---\ntitle: ${quote(title)}\ndescription: ${quote(description)}\nurl: ${url}\n---\n\n${body}\n` };
+}
+
+/** /llms.txt (llmstxt.org): a page's name is its title without the site's name after it */
+function llmsTxt(pages) {
+  const home = pages.find((page) => new URL(page.url).pathname === '/');
+  const name = (page) => {
+    const words = page === home ? 'Home' : page.title.replace(/\s+\|\s+[^|]+$/, '');
+    return words[0].toUpperCase() + words.slice(1);
+  };
+  const entry = (page) => `- [${name(page)}](${page.url})${page.description ? `: ${page.description}` : ''}`;
+  const depth = (page) => new URL(page.url).pathname.split('/').filter(Boolean).length;
+  // The homepage first, then the other top-level pages; under each of those, its own pages
+  const top = pages.filter((page) => depth(page) <= 1).sort((a, b) => depth(a) - depth(b));
+  const sections = top
+    .filter((parent) => depth(parent) === 1)
+    .map((parent) => ({ parent, children: pages.filter((page) => depth(page) > 1 && page.url.startsWith(parent.url)) }))
+    .filter((section) => section.children.length);
+  const siteName = home ? home.title.replace(/\s+[-|]\s+.*$/, '') : 'Site';
+  return [
+    `# ${siteName}`,
+    '',
+    `> ${home?.description ?? ''}`,
+    '',
+    'Every page here has a Markdown copy: ask for the page with `Accept: text/markdown`, or add `index.md` to its address.',
+    '',
+    '## Pages',
+    '',
+    ...top.map(entry),
+    ...sections.flatMap(({ parent, children }) => ['', `## ${name(parent)}`, '', ...children.map(entry)]),
+    '',
+  ].join('\n');
 }
 
 /** The Astro integration: writes the copies once the build is done */
@@ -106,16 +141,17 @@ export function markdownCopies() {
       },
       'astro:build:done': async ({ dir, logger }) => {
         const root = fileURLToPath(dir);
-        let written = 0;
-        for (const file of await pages(root)) {
+        const copied = [];
+        for (const file of (await pages(root)).sort()) {
           const path = relative(root, file).replace(/index\.html$/, '');
           if (path.startsWith('v1/')) continue;
-          const markdown = toMarkdown(await readFile(file, 'utf8'), `${site}/${path}`);
-          if (!markdown) continue;
-          await writeFile(file.replace(/\.html$/, '.md'), markdown);
-          written++;
+          const page = toMarkdown(await readFile(file, 'utf8'), `${site}/${path}`);
+          if (!page) continue;
+          await writeFile(file.replace(/\.html$/, '.md'), page.markdown);
+          copied.push(page);
         }
-        logger.info(`${written} Markdown copies for agents`);
+        await writeFile(join(root, 'llms.txt'), llmsTxt(copied));
+        logger.info(`${copied.length} Markdown copies for agents, and llms.txt`);
       },
     },
   };

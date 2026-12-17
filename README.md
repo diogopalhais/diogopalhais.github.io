@@ -59,7 +59,7 @@ public/
   images/           pictures the pages load (scrapbook/ holds the book's small copies)
   v1/               the first site, frozen (made by scripts/snapshot-v1.mjs; don't edit)
 scripts/            picture renderers, the scrapbook editor's save, the Spotify setup
-serverless/         Cloudflare Workers (Spotify now playing, the visit counter, Markdown for agents)
+serverless/         Cloudflare Workers (Spotify now playing, the visit counter, the site's edge)
 docs/style-guide.md the design rules
 ```
 
@@ -119,7 +119,7 @@ These are made once and saved; the pages only show the results. Each script's he
 
 The homepage shows what I'm listening to on Spotify, and how many have visited and where the last visitor came from. Each comes from a Cloudflare Worker; to set them up or redeploy them, see [`serverless/README.md`](./serverless/README.md).
 
-For AI agents, every page also has a Markdown copy: the build writes an `index.md` beside each page (`scripts/markdown-copies.mjs`), and the `markdown` worker serves it to any request that asks for `Accept: text/markdown`. Browsers still get the HTML.
+For AI agents, every page also has a Markdown copy: the build writes an `index.md` beside each page (`scripts/markdown-copies.mjs`), and the `markdown` worker serves it to any request that asks for `Accept: text/markdown`. Browsers still get the HTML. The same build writes `/llms.txt`, an index of the pages for agents. The worker also sends the security headers and answers the old addresses (`src/data/redirects.mjs`) with a 301; see [`serverless/README.md`](./serverless/README.md).
 
 My own visits aren't counted: open the site once with `?me` in each of my browsers (`?me=off` undoes it). The dev server never counts.
 

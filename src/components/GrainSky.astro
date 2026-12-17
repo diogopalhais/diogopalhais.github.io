@@ -103,7 +103,13 @@ const banks = [
   </div>
   </div>
 
-  <!-- The clouds: in the sky's frame, or at the foot of a page (page) -->
+  <div class="grain-sky__grain" aria-hidden="true"></div>
+
+  <div class="grain-sky__content"><slot /></div>
+
+  <!-- The clouds: in the sky's frame, or at the foot of a page (page). After the words in the
+       page's order (a keyboard reaches the words before the sparkles), under them on screen
+       (the layers' z-index, below) -->
   <div class="grain-sky__banks">
   {
     banks.map((bank) => (
@@ -122,7 +128,7 @@ const banks = [
           decoding="async"
         />
         {visits && bank.side === 'low' && (
-          <p class="visits" data-visits hidden><span class="visits__last"></span><span class="visits__count"></span></p>
+          <footer class="visits" data-visits hidden><span class="visits__last"></span><span class="visits__count"></span></footer>
         )}
         {/* The span moves, not the svg: the browser can animate a span on its own layer,
             but redraws an svg every frame */}
@@ -150,10 +156,6 @@ const banks = [
   }
 
   </div>
-
-  <div class="grain-sky__grain" aria-hidden="true"></div>
-
-  <div class="grain-sky__content"><slot /></div>
 </div>
 
 <!-- The theme kept in this browser, applied before the clouds first show -->
@@ -278,8 +280,11 @@ const banks = [
     fill: #f6ecdf;
   }
 
+  /* The layers, bottom to top: the night (in the page's order), the clouds, the grain over
+     both, the words */
   .grain-sky__banks {
     position: absolute;
+    z-index: 0;
     inset: 0;
     pointer-events: none;
   }
@@ -444,6 +449,7 @@ const banks = [
      read as texture rather than flicker */
   .grain-sky__grain {
     position: absolute;
+    z-index: 1;
     inset: -60px;
     overflow: hidden;
     background: url('/images/sky/grain.png');
@@ -498,7 +504,7 @@ const banks = [
 
   .grain-sky__content {
     position: relative;
-    z-index: 1;
+    z-index: 2;
     width: 100%;
   }
 

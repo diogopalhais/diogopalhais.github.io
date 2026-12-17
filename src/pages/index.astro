@@ -51,6 +51,36 @@ const social = [
   { href: 'https://instagram.com/diogopalhais', label: 'Instagram', brand: 'instagram' },
   { href: 'https://unsplash.com/@diogopalhais', label: 'Unsplash', brand: 'unsplash' },
 ];
+
+// Who this site is about, for search engines and agents (JSON-LD): only what the page itself
+// says, from the same links and facts
+const site = Astro.site!.origin;
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': `${site}/#website`,
+      url: `${site}/`,
+      name: 'Diogo Palhais',
+      inLanguage: 'en',
+      publisher: { '@id': `${site}/#me` },
+    },
+    {
+      '@type': 'Person',
+      '@id': `${site}/#me`,
+      name: 'Diogo Palhais',
+      url: `${site}/`,
+      image: `${site}/images/profile-glass.webp`,
+      jobTitle: 'Senior Software Engineer',
+      worksFor: { '@type': 'Organization', name: 'Applied Blockchain', url: 'https://www.appliedblockchain.com/' },
+      homeLocation: { '@type': 'Place', name: 'Porto, Portugal' },
+      email: `mailto:${EMAIL}`,
+      hasCredential: { '@type': 'EducationalOccupationalCredential', name: 'Claude Certified Architect', url: CERT_URL },
+      sameAs: social.map((link) => link.href),
+    },
+  ],
+};
 ---
 
 <BaseLayout
@@ -212,6 +242,7 @@ const social = [
       })();
     </script>
   </div>
+  <script is:inline type="application/ld+json" set:html={JSON.stringify(structuredData)} />
 </BaseLayout>
 
 <style>

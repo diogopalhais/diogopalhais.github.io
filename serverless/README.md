@@ -8,7 +8,7 @@ Cloudflare Workers that power the dynamic features of the site.
 | ------ | ----------- |
 | [spotify](./spotify/) | Fetches currently playing track from Spotify |
 | [visitors](./visitors/) | Counts visits and remembers where the last visitor came from (the line in the clouds) |
-| [markdown](./markdown/) | Serves a page's Markdown copy to AI agents that ask for `text/markdown`, and Link headers that point to it |
+| [markdown](./markdown/) | The site's edge, in front of its pages: Markdown copies for AI agents, Link headers, 301s for the old addresses, and the security headers |
 
 ## Deployment
 
@@ -61,7 +61,7 @@ To stop counting your own visits, open the site once in each of your browsers wi
 server never counts; to try the counter locally, run the worker with `wrangler dev
 --local` and start the site with `PUBLIC_VISITORS_URL=http://localhost:8787 pnpm dev`.
 
-### Markdown Worker
+### Markdown Worker (the site's edge)
 
 ```bash
 cd serverless/markdown
@@ -75,12 +75,26 @@ one. The build writes a Markdown copy beside each page (`scripts/markdown-copies
 `/work/seen/index.md` beside `/work/seen/index.html`), and the worker, in front of the
 pages, answers a request with `Accept: text/markdown` with that copy (`Content-Type:
 text/markdown`, `Vary: Accept` and a rough `x-markdown-tokens`). Everything else, and any
-page without a copy, gets the site as it is. Each page also gets Link headers (RFC 8288)
-for agent discovery: its Markdown copy (`alternate` and `describedby`) and the sitemap. Only the pages go through it (the routes); a
-new section of the site needs its route added. To check it:
+page without a copy, gets the site as it is. It also does what GitHub Pages cannot:
+
+- **Link headers** (RFC 8288) on each page: its Markdown copy (`alternate`), the site's
+  index for agents (`/llms.txt`, `describedby`, written by the same build step) and the
+  sitemap.
+- **301s for the old addresses** (`src/data/redirects.mjs`, which Astro also reads to build
+  pages that forward the browser, as a fallback). A new old address needs its route here.
+- **Security headers** on every page: a content security policy (what a page may load:
+  its own files, the APIs the homepage reads, Cloudflare's analytics, pictures over https),
+  `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`. A new outside service the
+  site calls needs its origin added to `connect-src` in `index.js`, or the browser blocks it.
+
+HSTS and `X-Content-Type-Options` come from Cloudflare itself (SSL/TLS, Edge Certificates,
+HSTS, with its No-Sniff option), for every response, not only the pages. Only the pages go
+through the worker (the routes); a new section of the site needs its route added. To check
+it:
 
 ```bash
 curl -H "Accept: text/markdown" https://diogopalhais.xyz/
+curl -sI https://diogopalhais.xyz/ | grep -iE "content-security|link|x-frame"
 ```
 
 ## Local Development

@@ -1,16 +1,62 @@
 /**
- * Markdown for agents: a request for a page that asks for text/markdown (its Accept header)
- * gets the page's Markdown copy; everything else gets the page as it is.
+ * The site's edge: what GitHub Pages cannot do for a static site, done in front of its pages
+ * (the routes in wrangler.toml).
  *
- * The site is static on GitHub Pages, which answers every request the same way, so this
- * worker stands in front of the pages (the routes in wrangler.toml) and does the choosing.
- * The copies are made by the build (scripts/markdown-copies.mjs): index.md beside each
- * index.html. A page without one, or any failure here, gets the HTML.
+ * - Markdown for agents: a request for a page that asks for text/markdown (its Accept header)
+ *   gets the page's Markdown copy; everything else gets the page as it is. The copies are
+ *   made by the build (scripts/markdown-copies.mjs): index.md beside each index.html. A page
+ *   without one gets the HTML.
+ * - Link headers (RFC 8288) that point agents to what they can read instead: the page's
+ *   Markdown copy (alternate), the site's index for agents (/llms.txt, describedby) and the
+ *   sitemap.
+ * - The old addresses (src/data/redirects.mjs) answered with a real 301, where GitHub Pages
+ *   can only serve a page that forwards the browser.
+ * - Security headers on every page: a content security policy and its friends.
  *
- * Every page it answers also carries Link headers (RFC 8288) that point agents to what they
- * can read instead: the page's Markdown copy (alternate, and describedby: it describes the
- * page) and the sitemap, which lists every page.
+ * Any failure here sends the request on to the site as if there were no worker.
  */
+import { redirects } from '../../src/data/redirects.mjs';
+
+/**
+ * What a page may load and do. Its own files, plus: the APIs the homepage reads (the weather,
+ * Seen, and the Spotify and visit-count workers), Cloudflare's analytics (added by Cloudflare),
+ * and pictures from anywhere over https (film, game and album covers come from the APIs'
+ * own image hosts, which can change). Inline scripts and styles are allowed: Astro writes a
+ * few small scripts into the page, the layout sets positions in style attributes, and the site
+ * shows nothing written by visitors.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: https:",
+  "font-src 'self'",
+  "media-src 'self'",
+  'connect-src ' +
+    [
+      "'self'",
+      'https://api.open-meteo.com',
+      'https://api.seen.diogopalhais.xyz',
+      'https://spotify-now-playing.palhais-diogo.workers.dev',
+      'https://visitors.palhais-diogo.workers.dev',
+      'https://cloudflareinsights.com',
+    ].join(' '),
+  "frame-src 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  'upgrade-insecure-requests',
+].join('; ');
+
+const SECURITY = {
+  'content-security-policy': CSP,
+  // (for browsers that predate frame-ancestors)
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  // Nothing on the site uses these, so no page (or anything it loads) may
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), browsing-topics=()',
+};
 
 /** True when the Accept header lists text/markdown, and not with q=0 */
 function wantsMarkdown(accept) {
@@ -30,15 +76,26 @@ function copyOf(pathname) {
   return `${pathname}/index.md`;
 }
 
+/** Where an old address leads: /whoami, /whoami/ and /whoami/index.html alike */
+function redirectOf(pathname) {
+  const key = pathname.replace(/\/index\.html$/, '').replace(/\/$/, '');
+  return Object.hasOwn(redirects, key) ? redirects[key] : null;
+}
+
 const SITEMAP = '</sitemap-index.xml>; rel="sitemap"; type="application/xml"';
+const LLMS = '</llms.txt>; rel="describedby"; type="text/markdown"';
 
 /** The Link header for a page whose Markdown copy is at copy */
 function links(copy) {
-  return [`<${copy}>; rel="alternate"; type="text/markdown"`, `<${copy}>; rel="describedby"; type="text/markdown"`, SITEMAP].join(', ');
+  return [`<${copy}>; rel="alternate"; type="text/markdown"`, LLMS, SITEMAP].join(', ');
 }
 
-/** A page as GitHub Pages sent it, with Vary: Accept added (the answer depends on it) and,
-    when it is found, the Link header */
+function secure(headers) {
+  for (const [name, value] of Object.entries(SECURITY)) headers.set(name, value);
+}
+
+/** A page as GitHub Pages sent it, with the security headers, Vary: Accept (the answer
+    depends on it) and, when it is found, the Link header */
 function marked(response, copy) {
   const page = new Response(response.body, response);
   // (Accept itself: Accept-Encoding, which GitHub Pages sends, is another header)
@@ -46,15 +103,22 @@ function marked(response, copy) {
   const listed = (vary ?? '').split(',').some((name) => name.trim().toLowerCase() === 'accept');
   if (!listed) page.headers.set('vary', vary ? `${vary}, Accept` : 'Accept');
   if (response.ok) page.headers.append('link', links(copy));
+  secure(page.headers);
   return page;
 }
 
 export default {
   async fetch(request, _env, ctx) {
-    // Should anything here fail, the request goes on to the site as if there were no worker
     ctx.passThroughOnException();
 
     const url = new URL(request.url);
+    const target = redirectOf(url.pathname);
+    if (target !== null) {
+      const headers = new Headers({ location: new URL(target, url).toString(), 'x-redirect-by': 'diogopalhais.xyz edge worker' });
+      secure(headers);
+      return new Response(null, { status: 301, headers });
+    }
+
     const path = copyOf(url.pathname);
     const read = request.method === 'GET' || request.method === 'HEAD';
     if (!read || !path || !wantsMarkdown(request.headers.get('accept'))) {
@@ -74,12 +138,13 @@ export default {
       // A rough count (about four characters a token), for an agent deciding what to read
       'x-markdown-tokens': String(Math.ceil(markdown.length / 4)),
       // (the copy's other form is the page itself)
-      link: [`<${url.pathname}>; rel="alternate"; type="text/html"`, SITEMAP].join(', '),
+      link: [`<${url.pathname}>; rel="alternate"; type="text/html"`, LLMS, SITEMAP].join(', '),
     });
     for (const name of ['cache-control', 'expires', 'last-modified']) {
       const value = copy.headers.get(name);
       if (value) headers.set(name, value);
     }
+    secure(headers);
     return new Response(request.method === 'HEAD' ? null : markdown, { headers });
   },
 };

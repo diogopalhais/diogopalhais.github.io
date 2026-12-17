@@ -12,4 +12,11 @@ routes = [
   { pattern = "diogopalhais.xyz/work*", zone_name = "diogopalhais.xyz" },
   { pattern = "diogopalhais.xyz/colophon*", zone_name = "diogopalhais.xyz" },
   { pattern = "diogopalhais.xyz/sandbox*", zone_name = "diogopalhais.xyz" },
+  # The old addresses, answered with a 301 (src/data/redirects.mjs: keep the two in step)
+  { pattern = "diogopalhais.xyz/now*", zone_name = "diogopalhais.xyz" },
+  { pattern = "diogopalhais.xyz/stuff*", zone_name = "diogopalhais.xyz" },
+  { pattern = "diogopalhais.xyz/projects*", zone_name = "diogopalhais.xyz" },
+  { pattern = "diogopalhais.xyz/watching*", zone_name = "diogopalhais.xyz" },
+  { pattern = "diogopalhais.xyz/whoami*", zone_name = "diogopalhais.xyz" },
+  { pattern = "diogopalhais.xyz/uses*", zone_name = "diogopalhais.xyz" },
 ]

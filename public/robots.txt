@@ -1,0 +1,6 @@
+# Every page may be crawled. Cloudflare adds its content signals above this (its managed
+# robots.txt), which say what the pages may be used for.
+User-agent: *
+Allow: /
+
+Sitemap: https://diogopalhais.xyz/sitemap-index.xml

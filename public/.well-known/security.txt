@@ -1,0 +1,5 @@
+# How to report a security problem with this site (RFC 9116)
+Contact: mailto:palhais.diogo@gmail.com
+Expires: 2027-12-17T00:00:00.000Z
+Preferred-Languages: en, pt
+Canonical: https://diogopalhais.xyz/.well-known/security.txt
