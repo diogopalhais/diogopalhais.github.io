@@ -1,0 +1,95 @@
+---
+/**
+ * The picture shown when the site is shared (public/og-image.png), laid out at 1200×630: the
+ * homepage's sky (its default theme, clouds at the foot) and, in the middle, my photo, name
+ * and title as the homepage shows them. Rendered by /dev/og and saved by scripts/render-og.mjs.
+ */
+import GrainSky from '@components/GrainSky.astro';
+import '@/styles/global.css';
+---
+
+<GrainSky class="og" stars={70}>
+  <main class="og__inner">
+    <!-- As the homepage's header (index.astro, .intro__head): the 64px photo, the name and
+         title beside it, at the same sizes -->
+    <header class="og__head">
+      <img class="og__photo" src="/images/profile-glass.webp" alt="" width="64" height="64" />
+      <div class="og__who">
+        <p class="og__name">Diogo Palhais</p>
+        <p class="og__role">Senior Software Engineer</p>
+      </div>
+    </header>
+  </main>
+</GrainSky>
+
+<style>
+  :global(html),
+  :global(body) {
+    margin: 0;
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    background: var(--sky);
+  }
+
+  /* (on GrainSky's own element, which this file's scoped styles don't reach) */
+  :global(.og) {
+    width: 1200px;
+    height: 630px;
+    /* The clouds framing the card's foot and corners, reaching up beside the words (a bank
+       grows taller as it grows wider) */
+    --grain-sky-left: 36%;
+    --grain-sky-right: 31%;
+    --grain-sky-low: 66%;
+  }
+
+  /* In the middle, a little above it, clear of the clouds */
+  .og__inner {
+    display: grid;
+    place-content: center;
+    height: 630px;
+    padding-bottom: 90px;
+    box-sizing: border-box;
+  }
+
+  /* The homepage's sizes, shown half as large again so they read in a link preview */
+  .og__head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    zoom: 1.5;
+  }
+
+  .og__photo {
+    width: 64px;
+    height: 64px;
+    flex: none;
+  }
+
+  .og__who {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .og__name,
+  .og__role {
+    margin: 0;
+  }
+
+  .og__name {
+    font-family: var(--font-title);
+    font-size: 30px;
+    line-height: 36px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--color-foreground);
+  }
+
+  .og__role {
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 500;
+    color: var(--color-muted-foreground);
+  }
+</style>

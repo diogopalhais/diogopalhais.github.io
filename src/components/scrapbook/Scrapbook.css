@@ -1,0 +1,1168 @@
+/*
+ * The scrapbook (Scrapbook.jsx): a black maths notebook with rounded corners and dotted
+ * paper, stuffed so full that tickets, tape and photos stick out of its edges, on a light
+ * page. Every word on the page, its controls too, is written by hand (Reenie Beanie and
+ * Permanent Marker). Inside a page every size is in cqw, a hundredth of the page's width, so
+ * the book scales as one from a phone to a wide screen; outside the pages (the edges, what
+ * sticks out of them) --pu stands for the same length.
+ */
+
+.scrapbook {
+  /* Warm cream, as sketchbook paper is */
+  --paper: #f8f4ea;
+  /* Dotted paper: the dots' ink */
+  --dot: rgb(62 54 44 / 0.14);
+  --ink: #23211e;
+  --ink-soft: #5f5a53;
+  --ink-quiet: #77726a;
+  --ink-red: #cf3d2e;
+  --ease-turn: cubic-bezier(0.45, 0.05, 0.25, 1);
+  /* A page turns as a hand turns it: away fast, then slower until it lies flat */
+  --ease-page: cubic-bezier(0.3, 0.55, 0.2, 1);
+  --turn: 0.8s;
+  /* A page's corner radius, across and down: the same length on a page 0.7 as wide as tall */
+  --corner-x: 7%;
+  --corner-y: 4.9%;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: calc(100svh - 64px);
+  min-height: 540px;
+  overflow: clip;
+  color: var(--ink);
+  font-family: var(--font-hand);
+}
+
+/* ---------- above and under the book ---------- */
+
+.scrapbook__top {
+  position: relative;
+  z-index: 2;
+  /* The page's colour, so a book zoomed in passes under the words, not through them */
+  background: linear-gradient(to bottom, #fdfcf9 75%, rgb(253 252 249 / 0));
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 16px 0;
+}
+
+.scrapbook__hint {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1;
+  text-align: center;
+  color: var(--ink-quiet);
+}
+
+.scrapbook__foot {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(to top, #fdfcf9 85%, rgb(253 252 249 / 0));
+  display: grid;
+  gap: 2px;
+  padding: 0 12px max(12px, env(safe-area-inset-bottom));
+}
+
+.scrapbook__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 22px;
+}
+
+/* A control: a word written by hand, underlined when it's the one chosen */
+.scrapbook__word {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  text-underline-offset: 0.18em;
+}
+
+.scrapbook__word[aria-pressed='false'] {
+  color: var(--ink-quiet);
+}
+
+.scrapbook__word[aria-pressed='true'] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+@media (hover: hover) {
+  .scrapbook__word:hover:not(:disabled) {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+}
+
+.scrapbook__word:disabled {
+  color: #c4bfb5;
+  cursor: default;
+}
+
+.scrapbook__word:focus-visible,
+.scrapbook__entry:focus-visible,
+.scrapbook__tab:focus-visible .scrapbook__tab-face {
+  outline: 2px solid #3f6fd8;
+  outline-offset: 3px;
+}
+
+/* ---------- the scene ---------- */
+
+.scrapbook__stage {
+  position: relative;
+  perspective: 2400px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The cursor says what a click does (Scrapbook.jsx sets data-cursor): a pen-drawn arrow over
+   a page, forward on the right and back on the left, and a hand over a link. Everything in
+   the book takes its cursor from the stage, since Chrome's hit test can't be trusted in 3D */
+.scrapbook__stage * {
+  cursor: inherit !important;
+}
+
+.scrapbook__stage[data-cursor='next'] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 22c4-8 12-11 21-8M20 8l6 6-7 4' stroke='white' stroke-width='6'/%3E%3Cpath d='M5 22c4-8 12-11 21-8M20 8l6 6-7 4' stroke='%231f1d1a' stroke-width='2.4'/%3E%3C/g%3E%3C/svg%3E") 16 16, e-resize;
+}
+
+.scrapbook__stage[data-cursor='back'] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='matrix(-1 0 0 1 32 0)' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 22c4-8 12-11 21-8M20 8l6 6-7 4' stroke='white' stroke-width='6'/%3E%3Cpath d='M5 22c4-8 12-11 21-8M20 8l6 6-7 4' stroke='%231f1d1a' stroke-width='2.4'/%3E%3C/g%3E%3C/svg%3E") 16 16, w-resize;
+}
+
+.scrapbook .scrapbook__stage[data-cursor='link'] {
+  cursor: pointer;
+}
+
+.scrapbook__camera {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.6s var(--ease-turn);
+}
+
+.scrapbook__camera[data-live] {
+  transition: none;
+}
+
+/* Hidden until the stage is measured, so the book doesn't jump to its size. The stage fades,
+   not the camera: a part-transparent 3D group is drawn flat, so the book would have no depth
+   while it faded in (the back board showing past the cover) and jump when the fade ended */
+.scrapbook__stage {
+  transition: opacity 0.4s ease;
+}
+
+.scrapbook__stage:not([data-ready]) {
+  opacity: 0;
+}
+
+.scrapbook__book {
+  position: absolute;
+  transform-style: preserve-3d;
+  transition: transform 0.8s var(--ease-turn);
+  /* Only the pages in view take a click (.scrapbook__face[data-current]), and the index tabs.
+     Chrome finds what's under the pointer by depth, and the book's own box and the leaves
+     out of view would otherwise sit in front of the pages and take it */
+  pointer-events: none;
+  /* How far the cover's boards reach past the pages (--pu is set on the book, in px) */
+  --rim: calc(var(--pu) * 1.6);
+  /* The edges of the pages: a fine line every sheet or so */
+  --edge-x: repeating-linear-gradient(to right, #f6f3ec 0 1.3px, #d9d3c5 1.3px 2px);
+  --edge-y: repeating-linear-gradient(to bottom, #f6f3ec 0 1.3px, #d9d3c5 1.3px 2px);
+}
+
+.scrapbook__ground {
+  position: absolute;
+  top: 2%;
+  height: 98%;
+  border-radius: 6%;
+  background: rgb(40 30 20 / 0.22);
+  filter: blur(16px);
+  transform: translateZ(-1px) translate(1.5%, 2.5%);
+  transition:
+    left 0.8s var(--ease-turn),
+    width 0.8s var(--ease-turn);
+}
+
+.scrapbook__spine {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  transform-origin: left center;
+  /* Up or down at once: seen falling, it would sweep through the pages as a dark band */
+}
+
+.scrapbook__edge {
+  position: absolute;
+  transition:
+    width var(--turn) var(--ease-page),
+    height var(--turn) var(--ease-page);
+}
+
+/* Standing up from the table: the outer edge turned about its own left side, the top and
+   bottom edges about their top */
+.scrapbook__edge[data-edge='outer'] {
+  transform-origin: left center;
+  transform: rotateY(-90deg);
+}
+
+.scrapbook__edge:is([data-edge='top'], [data-edge='bottom']) {
+  transform-origin: top center;
+  transform: rotateX(90deg);
+}
+
+/* A board of the cover, under the pages on its side and a rim wider than them. The cover is
+   black on a dark sky, so a hairline of light runs along its edge */
+.scrapbook__board {
+  position: absolute;
+  inset: calc(var(--rim) * -1) calc(var(--rim) * -1) calc(var(--rim) * -1) 0;
+  border-radius: 0 calc(var(--corner) + var(--rim)) calc(var(--corner) + var(--rim)) 0;
+  background-color: var(--cloth);
+  background-image: linear-gradient(155deg, rgb(255 255 255 / 0.1), transparent 50%, rgb(0 0 0 / 0.3));
+  box-shadow:
+    inset 0 0 0 calc(var(--pu) * 0.16) rgb(255 255 255 / 0.2),
+    inset 0 0 calc(var(--pu) * 1.2) rgb(0 0 0 / 0.5);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  /* The back cover's: seen from the front, just behind the last page */
+  transform: translateZ(-0.4px);
+}
+
+/* The front cover's: seen once it is open, just behind the page inside it. Turned to face
+   that way, so its round corners are drawn on the other side */
+.scrapbook__board[data-side='left'] {
+  border-radius: calc(var(--corner) + var(--rim)) 0 0 calc(var(--corner) + var(--rim));
+  transform: translateZ(0.4px) rotateY(180deg);
+}
+
+/* A leaf: one sheet, turning around the spine at its left edge */
+.scrapbook__leaf {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 50%;
+  height: 100%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition:
+    transform var(--turn) var(--ease-page),
+    scale var(--turn) var(--ease-page);
+}
+
+.scrapbook__face {
+  --pu: 1cqw;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  /* Rounded outer corners, square at the spine */
+  border-radius: 0 var(--corner-x) var(--corner-x) 0 / 0 var(--corner-y) var(--corner-y) 0;
+}
+
+.scrapbook__face[data-face='back'] {
+  transform: rotateY(180deg);
+  border-radius: var(--corner-x) 0 0 var(--corner-x) / var(--corner-y) 0 0 var(--corner-y);
+}
+
+.scrapbook__face[data-current] {
+  pointer-events: auto;
+}
+
+
+/* A cover's hinge stays above the pages it swings off: opening, the front cover comes down to
+   the table only once it is past upright; shutting, it rises first. (Were both timed as one,
+   the hinge would sink under the first page, which would then be drawn over the cover's edge.)
+   The back cover is the same, the other way round. Ending a run of leaves (shutting the book
+   from inside it), a cover waits for them first: --wait, set by Scrapbook.jsx */
+.scrapbook__leaf[data-cover] {
+  transition:
+    transform var(--turn) var(--ease-page) var(--wait, 0ms),
+    translate calc(var(--turn) * 0.2) linear var(--wait, 0ms),
+    scale calc(var(--turn) * 0.2) linear var(--wait, 0ms);
+}
+
+.scrapbook__leaf[data-cover][data-leaf='0'][data-turned],
+.scrapbook__leaf[data-cover]:not([data-leaf='0']):not([data-turned]) {
+  transition:
+    transform var(--turn) var(--ease-page) var(--wait, 0ms),
+    translate calc(var(--turn) * 0.5) linear calc(var(--turn) * 0.5 + var(--wait, 0ms)),
+    scale calc(var(--turn) * 0.5) linear calc(var(--turn) * 0.5 + var(--wait, 0ms));
+}
+
+/* A turning cover swings flat on its hinge, as a board does: it does not lift or lean (the
+   paper leaves are folded over by peel.js) */
+
+/* Where a peeled leaf is held (peel.js sets it on each frame). Not inherited, or each change
+   would have the browser work out the style of everything on the leaf again */
+@property --peel-leaf {
+  syntax: '*';
+  inherits: false;
+}
+
+/* A leaf under others is not drawn: only its tab and, on a cover, its board */
+.scrapbook__leaf[data-far] .scrapbook__face {
+  visibility: hidden;
+}
+
+/* A leaf peeled over by its corner (peel.js). It lies flat, above the rest; each face sits
+   in a clip, a large box with one edge on the fold, which hides the part of it past the fold */
+.scrapbook__clip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.scrapbook__leaf:is([data-peel], [data-hold]) {
+  /* (the fold sizes a lifted leaf itself: see lifted() in peel.js) */
+  scale: none !important;
+  transform: var(--peel-leaf) !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+.scrapbook__leaf[data-peel] > .scrapbook__clip {
+  inset: 0 auto auto 0;
+  overflow: hidden;
+  transform-style: flat;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.scrapbook__leaf[data-peel] .scrapbook__face {
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+}
+
+.scrapbook__leaf[data-peel] .scrapbook__face::after {
+  animation: none !important;
+}
+
+/* A peeled leaf's index tab is drawn by two copies that fold with the sheet (peel.js) */
+.scrapbook__leaf[data-peel] > .scrapbook__tab {
+  visibility: hidden;
+}
+
+.scrapbook__tab-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.scrapbook__tab-ghost .scrapbook__tab-face[data-back] {
+  transform: none;
+}
+
+/* The folded sheet's shadow on what lies under it: faint, or it reads as a dark band */
+.scrapbook__peel-cast {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  border-radius: var(--corner-x) / var(--corner-y);
+  box-shadow: 0 calc(var(--pu) * 0.5) calc(var(--pu) * 2.4) rgb(20 14 8 / 0.26);
+  pointer-events: none;
+}
+
+.scrapbook__peel-page {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.scrapbook__peel-shade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100px;
+  z-index: 50;
+  transform-origin: 0 0;
+  pointer-events: none;
+  background: linear-gradient(to right, rgb(30 20 10 / 0.14), rgb(30 20 10 / 0.03) 22%, rgb(255 255 255 / 0.08) 45%, rgb(255 255 255 / 0) 80%);
+}
+
+/* A cover is larger than the pages: its card reaches a rim past its face */
+.scrapbook__face:is([data-kind='cover'], [data-kind='back']) {
+  overflow: visible;
+}
+
+.scrapbook__face:is([data-kind='cover'], [data-kind='back']) > .scrapbook__cloth {
+  inset: calc(var(--rim) * -1) calc(var(--rim) * -1) calc(var(--rim) * -1) 0;
+  border-radius: 0 calc(var(--corner) + var(--rim)) calc(var(--corner) + var(--rim)) 0;
+  overflow: hidden;
+}
+
+.scrapbook__face[data-kind='back'] > .scrapbook__cloth {
+  inset: calc(var(--rim) * -1) 0 calc(var(--rim) * -1) calc(var(--rim) * -1);
+  border-radius: calc(var(--corner) + var(--rim)) 0 0 calc(var(--corner) + var(--rim));
+}
+
+/* A page in the air catches the light, darkest as it stands up */
+.scrapbook__face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(to right, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.06));
+}
+
+.scrapbook__face[data-face='back']::after {
+  background: linear-gradient(to left, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.06));
+}
+
+.scrapbook__leaf[data-turning] .scrapbook__face::after {
+  animation: scrapbook-shade var(--turn) var(--ease-page) both;
+  animation-delay: inherit;
+}
+
+@keyframes scrapbook-shade {
+  35% {
+    opacity: 1;
+  }
+}
+
+/* ---------- what sticks out of the book ---------- */
+
+/* The index tabs, a chapter's name on each, on the outer edge of its leaf */
+.scrapbook__tab {
+  position: absolute;
+  left: 100%;
+  width: calc(var(--pu) * 8.4);
+  /* Ten down a page's edge (143 tall), a hair apart (Scrapbook.jsx places them) */
+  height: calc(var(--pu) * 13.2);
+  padding: 0;
+  border: 0;
+  background: none;
+  transform-style: preserve-3d;
+  transform: translateZ(var(--under));
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.scrapbook__tab-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 0 calc(var(--pu) * 2.2) calc(var(--pu) * 2.2) 0;
+  /* Cut from its chapter's cardstock: the same stock, flecks and sheen as the sheet over the
+     chapter's first page */
+  background-color: color-mix(in oklab, var(--c) 42%, #f3ede1);
+  background-image:
+    radial-gradient(circle at 30% 22%, rgb(255 255 255 / 0.35) 0 calc(var(--pu) * 0.18), transparent calc(var(--pu) * 0.25)),
+    radial-gradient(circle at 68% 71%, rgb(60 40 20 / 0.18) 0 calc(var(--pu) * 0.14), transparent calc(var(--pu) * 0.2)),
+    linear-gradient(170deg, rgb(255 255 255 / 0.16), transparent 40%, rgb(0 0 0 / 0.05));
+  box-shadow: inset calc(var(--pu) * 0.8) 0 calc(var(--pu) * 0.8) rgb(0 0 0 / 0.12);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  /* Written by hand, in the pen the pages are written in, large enough to read */
+  color: #1f1d1a;
+  font-family: var(--font-hand);
+  font-size: calc(var(--pu) * 4.1);
+  text-transform: uppercase;
+  font-weight: 400;
+  /* The hand has one weight: a stroke of the same ink round each letter thickens it, as going
+     over a word twice with the pen does */
+  -webkit-text-stroke: calc(var(--pu) * 0.16) currentColor;
+  paint-order: stroke fill;
+  letter-spacing: 0;
+  /* Its word sits toward the outer end: a chapter's card can hang over the inner end */
+  padding-left: calc(var(--pu) * 3.1);
+  line-height: 1;
+  writing-mode: vertical-rl;
+}
+
+.scrapbook__tab-face[data-back] {
+  transform: rotateY(180deg);
+  border-radius: calc(var(--pu) * 2.2) 0 0 calc(var(--pu) * 2.2);
+  padding-left: 0;
+  padding-right: calc(var(--pu) * 3.1);
+  box-shadow: inset calc(var(--pu) * -0.8) 0 calc(var(--pu) * 0.8) rgb(0 0 0 / 0.12);
+}
+
+@media (hover: hover) {
+  .scrapbook__tab:hover .scrapbook__tab-face {
+    background-color: color-mix(in oklab, var(--c) 52%, #f3ede1);
+  }
+}
+
+/* ---------- paper ---------- */
+
+.scrapbook__paper {
+  position: absolute;
+  inset: 0;
+  background-color: var(--paper);
+  /* Dotted paper: a small dot every 3.6% of the page's width, across and down */
+  background-image: radial-gradient(circle, var(--dot) 0.22cqw, transparent 0.3cqw);
+  background-size: 3.6cqw 3.6cqw;
+  background-position: -1.8cqw -1.8cqw;
+  color: var(--ink);
+  font-family: var(--font-hand);
+}
+
+/* A chapter's first page: its cardstock hangs over the page's outer edge, so the page rounds
+   its own corners rather than clip what's on it. It hangs there whether the page is open,
+   turning or under others: under others only the card is drawn, not what's on the page */
+.scrapbook__face:has(> .scrapbook__paper[data-card]) {
+  overflow: visible;
+}
+
+.scrapbook__leaf[data-far] .scrapbook__card {
+  visibility: visible;
+}
+
+.scrapbook__paper[data-card] {
+  border-radius: inherit;
+}
+
+.scrapbook__paper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* A faint warm mottle: the site's grain (black, partly see-through) as a mask */
+  background: rgb(70 52 34 / 0.09);
+  mask-image: url('/textures/grain.webp');
+  mask-size: 256px;
+  -webkit-mask-image: url('/textures/grain.webp');
+  -webkit-mask-size: 256px;
+}
+
+/* The fold at the spine, and a little wear at the outer edge */
+.scrapbook__paper::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  /* A soft shadow into the gutter, then a thin line of light where the sheet curves up */
+  background:
+    linear-gradient(to right, rgb(40 30 20 / 0.3), rgb(40 30 20 / 0.12) 2%, rgb(40 30 20 / 0.03) 5%, rgb(255 255 255 / 0.2) 7.5%, transparent 13%),
+    linear-gradient(to left, rgb(40 30 20 / 0.07), transparent 4%);
+}
+
+.scrapbook__face[data-face='back'] .scrapbook__paper::after {
+  background:
+    linear-gradient(to left, rgb(40 30 20 / 0.3), rgb(40 30 20 / 0.12) 2%, rgb(40 30 20 / 0.03) 5%, rgb(255 255 255 / 0.2) 7.5%, transparent 13%),
+    linear-gradient(to right, rgb(40 30 20 / 0.07), transparent 4%);
+}
+
+.scrapbook__folio {
+  position: absolute;
+  bottom: 4cqw;
+  right: 8cqw;
+  font-size: 5cqw;
+  line-height: 1;
+  color: var(--ink-soft);
+}
+
+.scrapbook__face[data-face='back'] .scrapbook__folio {
+  right: auto;
+  left: 8cqw;
+}
+
+/* ---------- covers ---------- */
+
+/* Black card, a soft sheen across it and a crease where it bends at the spine */
+.scrapbook__cloth {
+  position: absolute;
+  inset: 0;
+  background-color: var(--cloth);
+  /* A few pale flecks in the board, the groove where it hinges by the spine, and a sheen */
+  background-image:
+    radial-gradient(circle at 18% 27%, rgb(255 255 255 / 0.22) 0 0.22cqw, transparent 0.3cqw),
+    radial-gradient(circle at 63% 12%, rgb(255 255 255 / 0.16) 0 0.16cqw, transparent 0.24cqw),
+    radial-gradient(circle at 81% 58%, rgb(255 255 255 / 0.2) 0 0.2cqw, transparent 0.28cqw),
+    radial-gradient(circle at 37% 71%, rgb(255 255 255 / 0.14) 0 0.14cqw, transparent 0.22cqw),
+    radial-gradient(circle at 52% 44%, rgb(255 255 255 / 0.12) 0 0.26cqw, transparent 0.34cqw),
+    linear-gradient(to right, rgb(0 0 0 / 0.5), transparent 2%, rgb(255 255 255 / 0.05) 3%, transparent 5%, rgb(0 0 0 / 0.55) 6.2%, rgb(255 255 255 / 0.1) 7.2%, transparent 9%),
+    linear-gradient(155deg, rgb(255 255 255 / 0.07), transparent 45%, rgb(0 0 0 / 0.25));
+  background-size: 43cqw 37cqw, 31cqw 53cqw, 59cqw 41cqw, 47cqw 67cqw, 71cqw 61cqw, auto, auto;
+}
+
+.scrapbook__cloth::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  /* The cloth's grain, as on the pages */
+  background: rgb(255 255 255 / 0.12);
+  mask-image: url('/textures/grain.webp');
+  mask-size: 200px;
+  -webkit-mask-image: url('/textures/grain.webp');
+  -webkit-mask-size: 200px;
+}
+
+/* The back cover bends on its right */
+.scrapbook__face[data-face='back'] .scrapbook__cloth {
+  background-image:
+    radial-gradient(circle at 18% 27%, rgb(255 255 255 / 0.22) 0 0.22cqw, transparent 0.3cqw),
+    radial-gradient(circle at 63% 12%, rgb(255 255 255 / 0.16) 0 0.16cqw, transparent 0.24cqw),
+    radial-gradient(circle at 81% 58%, rgb(255 255 255 / 0.2) 0 0.2cqw, transparent 0.28cqw),
+    radial-gradient(circle at 37% 71%, rgb(255 255 255 / 0.14) 0 0.14cqw, transparent 0.22cqw),
+    radial-gradient(circle at 52% 44%, rgb(255 255 255 / 0.12) 0 0.26cqw, transparent 0.34cqw),
+    linear-gradient(to left, rgb(0 0 0 / 0.5), transparent 2%, rgb(255 255 255 / 0.05) 3%, transparent 5%, rgb(0 0 0 / 0.55) 6.2%, rgb(255 255 255 / 0.1) 7.2%, transparent 9%),
+    linear-gradient(205deg, rgb(255 255 255 / 0.07), transparent 45%, rgb(0 0 0 / 0.25));
+}
+
+/* Its name, written in white near the top */
+.scrapbook__cover-title {
+  position: absolute;
+  top: 36cqw;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  font-size: 7.8cqw;
+  font-weight: 400;
+}
+
+/* The label the site's page titles have (CrateSticker.astro), stuck on the cover: stepped
+   cream blocks, each as wide as its words, stuck on a little crooked */
+.scrapbook__label {
+  --step: 0.72em;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1;
+  color: #22201c;
+  rotate: -4deg;
+  /* One shadow round the stepped outline, so the blocks read as a single label */
+  filter: drop-shadow(0 0.3cqw 0.4cqw rgb(0 0 0 / 0.45));
+}
+
+.scrapbook__label-name,
+.scrapbook__label-note {
+  padding-inline: 0.5em;
+  background: #eee6d2;
+}
+
+.scrapbook__label-name {
+  margin-left: var(--step);
+  padding-block: 0.22em 0.12em;
+  font-family: var(--font-marker);
+  font-size: 1.35em;
+}
+
+/* The note, in a thinner felt-tip; overlaps a hair so no seam shows between the blocks */
+.scrapbook__label-note {
+  margin-top: -1px;
+  padding-block: 0.12em 0.08em;
+  font-family: var(--font-hand);
+  font-size: 1.25em;
+  white-space: nowrap;
+  color: rgb(34 32 28 / 0.85);
+}
+
+/* ---------- words on the pages ---------- */
+
+/* (The handwriting once had a filter to roughen its edges and a mask of noise for specks of
+   ink. The browser made a filtered layer of every title, caption and line, and composed them
+   all again on each frame of a turn: they are gone, for the turn to stay smooth.) */
+
+/* Written by hand, so never quite level: a block leans by --lean and starts --shift off
+   its margin (set per block, seeded, so it's the same on every visit) */
+.scrapbook__chapter-title,
+.scrapbook__chapter-sub,
+.scrapbook__entry {
+  rotate: var(--lean, 0deg);
+  translate: var(--shift, 0) 0;
+  transform-origin: left center;
+}
+
+.scrapbook__heading {
+  rotate: -1.6deg;
+}
+
+.scrapbook__heading--intro {
+  rotate: 1.2deg;
+}
+
+.scrapbook__heading {
+  position: absolute;
+  top: 12cqw;
+  left: 9cqw;
+  right: 9cqw;
+  margin: 0;
+  font-family: var(--font-marker);
+  font-size: 7.5cqw;
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+.scrapbook__heading--intro {
+  font-size: 9cqw;
+}
+
+/* The date on page 2: a note of pale blue paper, stuck over the photo's lower edge */
+.scrapbook__tag[data-note='date'] {
+  z-index: 10;
+  top: 61cqw;
+  right: 24cqw;
+  bottom: auto;
+  font-size: 4.3cqw;
+  background: color-mix(in oklab, #2453d6 26%, #f6f2e8);
+}
+
+.scrapbook__tag {
+  position: absolute;
+  right: 10cqw;
+  bottom: 14cqw;
+  margin: 0;
+  padding: 1.4cqw 3.4cqw 1cqw;
+  background: var(--hue-yellow, #f5c42c);
+  font-size: 5.4cqw;
+  line-height: 1;
+  rotate: var(--tilt);
+  box-shadow: 0 0.3cqw 0.8cqw rgb(0 0 0 / 0.18);
+}
+
+.scrapbook__contents {
+  position: absolute;
+  top: 28cqw;
+  left: 9cqw;
+  right: 9cqw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scrapbook__entry {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 1.5cqw;
+  width: 100%;
+  /* (ten chapters down the page, clear of the note at its foot) */
+  padding: 1cqw 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 7cqw;
+  line-height: 1;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.scrapbook__entry-dots {
+  /* A line drawn in pen to the page number: never quite straight, and each a little
+     different from the one above */
+  --line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M1 3.6C9 2.2 16 4.4 27 3.3S43 1.9 55 3.1 74 4.6 84 2.9 95 2.2 99 2.4' fill='none' stroke='%232b2620' stroke-opacity='.6' stroke-width='1.4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  height: 1.6cqw;
+  background: var(--line) center / 100% 100% no-repeat;
+  translate: 0 -0.2cqw;
+}
+
+li:nth-child(3n + 2) .scrapbook__entry-dots {
+  --line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M1 2.4C10 3.9 21 4.2 33 2.8S52 1.8 63 3.3 81 4.4 92 3.1 98 3.4 99 3.9' fill='none' stroke='%232b2620' stroke-opacity='.6' stroke-width='1.4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+
+li:nth-child(3n) .scrapbook__entry-dots {
+  --line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M1 3.2C13 4.3 24 1.8 38 2.6S60 4.5 73 3.6 90 1.9 99 2.8' fill='none' stroke='%232b2620' stroke-opacity='.6' stroke-width='1.4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+
+.scrapbook__entry-pages {
+  font-size: 5.4cqw;
+  color: var(--ink-soft);
+}
+
+/* The site's other pages, at the foot of the index: smaller and lighter than the chapters,
+   a note rather than an entry, each link underlined in pen */
+.scrapbook__elsewhere {
+  position: absolute;
+  left: 9cqw;
+  right: 9cqw;
+  bottom: 11.5cqw;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 3.4cqw;
+  margin: 0;
+  font-size: 5.4cqw;
+  line-height: 1.2;
+  color: var(--ink-soft);
+  rotate: var(--lean, 0deg);
+  translate: var(--shift, 0) 0;
+  transform-origin: left center;
+}
+
+.scrapbook__elsewhere-link {
+  color: var(--ink);
+  font-size: 6.2cqw;
+  text-decoration: none;
+}
+
+/* (on the word itself: an underline doesn't reach into words set on their own) */
+.scrapbook__elsewhere-link .hw {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--ink) 35%, transparent);
+  text-decoration-thickness: 0.1em;
+  text-underline-offset: 0.2em;
+}
+
+.scrapbook__elsewhere-link:hover .hw {
+  text-decoration-color: currentColor;
+}
+
+.scrapbook__elsewhere-link:focus-visible {
+  outline: 2px solid #3f6fd8;
+  outline-offset: 3px;
+}
+
+/* (on each word: an underline doesn't reach into words set on their own) */
+.scrapbook__entry:hover .scrapbook__entry-title .hw {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.scrapbook__chapter {
+  /* The title block's own lean is its title's; the words under it are their own */
+  --lean-title: var(--lean);
+  position: absolute;
+  top: 10cqw;
+  left: 9cqw;
+  right: 9cqw;
+}
+
+.scrapbook__chapter-kicker {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin: 0 0 0.6cqw;
+  font-family: var(--font-hand);
+  font-size: 5.2cqw;
+  line-height: 1;
+  color: var(--ink-quiet);
+}
+
+.scrapbook__chapter-title {
+  margin: 0;
+  rotate: calc(var(--lean-title, 0deg) - 0.6deg);
+  font-family: var(--font-marker);
+  font-size: 10.5cqw;
+  font-weight: 400;
+  line-height: 1;
+}
+
+/* A part of a chapter, not its start: a title clearly smaller than the chapter's own */
+.scrapbook__chapter[data-minor] .scrapbook__chapter-title {
+  font-size: 6.4cqw;
+}
+
+.scrapbook__chapter[data-minor] .scrapbook__chapter-sub {
+  margin-top: 1cqw;
+  font-size: 5.6cqw;
+}
+
+/* The sheet of cardstock over a chapter's first page: about the page's size, hanging over its
+   outer edge and short of the spine, a little crooked, and held down by a strip of tape */
+.scrapbook__card {
+  position: absolute;
+  top: 2.4cqw;
+  bottom: 2.8cqw;
+  left: -3.5cqw;
+  right: 3.5cqw;
+  rotate: var(--tilt);
+  filter: drop-shadow(0 0.45cqw 0.5cqw rgb(40 30 20 / 0.24)) drop-shadow(0 0 0.15cqw rgb(40 30 20 / 0.18));
+}
+
+.scrapbook__card-stock {
+  position: absolute;
+  inset: 0;
+  clip-path: var(--cut);
+  background-color: color-mix(in oklab, var(--card) 42%, #f3ede1);
+  /* Its fibres: the paper's grain, a little stronger, and a few flecks */
+  background-image:
+    radial-gradient(circle at 23% 31%, rgb(255 255 255 / 0.35) 0 0.18cqw, transparent 0.25cqw),
+    radial-gradient(circle at 71% 64%, rgb(60 40 20 / 0.18) 0 0.14cqw, transparent 0.2cqw),
+    radial-gradient(circle at 44% 82%, rgb(60 40 20 / 0.14) 0 0.12cqw, transparent 0.18cqw),
+    linear-gradient(170deg, rgb(255 255 255 / 0.16), transparent 40%, rgb(0 0 0 / 0.05));
+}
+
+.scrapbook__card-stock::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(50 35 20 / 0.16);
+  mask-image: url('/textures/grain.webp');
+  mask-size: 200px;
+  -webkit-mask-image: url('/textures/grain.webp');
+  -webkit-mask-size: 200px;
+}
+
+.scrapbook__card::after {
+  content: '';
+  position: absolute;
+  width: 20cqw;
+  height: 5cqw;
+  background: rgb(232 222 196 / 0.78);
+  clip-path: polygon(0 6%, 4% 0, 9% 8%, 14% 1%, 100% 0, 97% 20%, 100% 42%, 96% 64%, 100% 100%, 6% 96%, 0 100%, 3% 70%, 0 48%, 4% 26%);
+}
+
+/* Across the top edge. (A second strip held the bottom corner by the spine: it reached over
+   the spine and under the page, where a turn cut it, and is gone.) */
+.scrapbook__card::after {
+  top: -2.2cqw;
+  left: var(--tape);
+  rotate: var(--tape-tilt);
+}
+
+/* The chapter's own title on its cardstock, gone over with a highlighter (its stroke drawn
+   per line when the title wraps). The ink multiplies with the card under it, as real
+   fluorescent ink does with coloured paper */
+/* ...lettered large, in the card's own colour gone darker: ink of the same hue as its paper */
+.scrapbook__chapter[data-opener] .scrapbook__chapter-title {
+  font-size: 11cqw;
+  letter-spacing: 0.04em;
+}
+
+.scrapbook__chapter[data-opener] .scrapbook__chapter-name {
+  background: none !important;
+  color: color-mix(in oklab, var(--card) 58%, #1c1a17);
+}
+
+.scrapbook__chapter[data-opener] .scrapbook__chapter-sub {
+  margin-top: 1.2cqw;
+}
+
+.scrapbook__chapter[data-opener] .scrapbook__chapter-name {
+  /* The marker face leaves room over its capitals: the stroke sits low, over the letters */
+  padding: 0 2.6cqw 0.16em;
+  margin-left: -2.6cqw;
+  background-size: 100% 78%;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* A page that carries on from the last: its part's name, in a quiet line */
+.scrapbook__chapter-cont {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 6.4cqw;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--ink-quiet);
+  rotate: calc(var(--lean-title, 0deg) - 1deg);
+  text-decoration: underline wavy color-mix(in oklab, var(--ink-quiet) 50%, transparent);
+  text-decoration-thickness: 0.25cqw;
+  text-underline-offset: 0.3em;
+}
+
+.scrapbook__chapter-sub {
+  margin: 1.4cqw 0 0;
+  font-family: var(--font-hand);
+  font-size: 6.6cqw;
+  line-height: 1;
+  color: var(--ink-soft);
+}
+
+/* ---------- in another page: on the home page's night sky ---------- */
+
+/* As tall as the room it's given; no paper round the book, and its controls in pencil */
+.scrapbook[data-embedded] {
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+}
+
+.scrapbook[data-embedded] .scrapbook__foot {
+  background: none;
+}
+
+/* No hint over it: the page around it says what to do, and the book gets the room */
+.scrapbook[data-embedded] .scrapbook__top {
+  display: none;
+}
+
+/* ---------- its controls: one line in pencil under the book ---------- */
+
+/* Written in a dim pencil, as the note that opens the book on the home page: white mixed into
+   the sky, 62% for the words you can press (over 5:1 on every theme's sky), 42% for where you
+   are (it's also said to screen readers). Pointing at a word darkens it and draws a squiggle
+   under it. back sits right of the middle's left, next and close left of its right, so the
+   place stays in the middle whatever its length */
+.scrapbook[data-embedded] {
+  --pencil: color-mix(in oklab, #ededed 62%, var(--sky));
+  --pencil-dark: color-mix(in oklab, #ededed 86%, var(--sky));
+  --pencil-faint: color-mix(in oklab, #ededed 42%, var(--sky));
+}
+
+.scrapbook[data-embedded] .scrapbook__foot {
+  padding: 4px 12px max(8px, env(safe-area-inset-bottom));
+}
+
+.scrapbook[data-embedded] .scrapbook__bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 20px;
+  rotate: -1deg;
+}
+
+.scrapbook__side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scrapbook__side[data-side='back'] {
+  justify-content: flex-end;
+}
+
+.scrapbook__place {
+  font-size: 24px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--pencil-faint);
+}
+
+.scrapbook[data-embedded] .scrapbook__word {
+  position: relative;
+  padding: 0 6px;
+  font-size: 28px;
+  color: var(--pencil);
+  text-decoration: none;
+  transition: color 200ms ease;
+}
+
+.scrapbook[data-embedded] .scrapbook__word[data-quiet] {
+  margin-inline-start: 14px;
+  font-size: 24px;
+  color: var(--pencil-faint);
+}
+
+/* A word that can't be used is left out, its place kept */
+.scrapbook[data-embedded] .scrapbook__word:disabled {
+  visibility: hidden;
+}
+
+.scrapbook[data-embedded] .scrapbook__word:focus-visible {
+  outline: 2px solid var(--color-ring, #fff);
+  outline-offset: 0;
+}
+
+/* The squiggle: under the word, drawn from its start on hover */
+.scrapbook__squiggle {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  width: calc(100% - 12px);
+  height: 6px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.scrapbook__squiggle path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 360ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (hover: hover) {
+  .scrapbook[data-embedded] .scrapbook__word:hover:not(:disabled) {
+    color: var(--pencil-dark);
+    text-decoration: none;
+  }
+
+  .scrapbook__word:hover:not(:disabled) .scrapbook__squiggle path {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrapbook__squiggle path {
+    transition: none;
+  }
+}
+
+/* On a phone, a size smaller and closer together */
+.scrapbook[data-embedded][data-narrow] .scrapbook__bar {
+  gap: 0 10px;
+}
+
+.scrapbook[data-embedded][data-narrow] .scrapbook__word {
+  padding: 0 4px;
+  font-size: 25px;
+}
+
+.scrapbook[data-embedded][data-narrow] .scrapbook__word[data-quiet] {
+  margin-inline-start: 6px;
+  font-size: 22px;
+}
+
+.scrapbook[data-embedded][data-narrow] .scrapbook__place {
+  font-size: 21px;
+}
+
+/* ---------- a phone ---------- */
+
+@media (max-width: 639px) {
+  .scrapbook__hint {
+    font-size: 21px;
+  }
+
+  .scrapbook__bar {
+    gap: 0 10px;
+  }
+
+  .scrapbook__word {
+    padding: 0 5px;
+    font-size: 23px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrapbook__camera,
+  .scrapbook__book,
+  .scrapbook__leaf,
+  .scrapbook__ground,
+  .scrapbook__spine,
+  .scrapbook__edge {
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .scrapbook__leaf[data-turning],
+  .scrapbook__leaf[data-turning] .scrapbook__face::after {
+    animation: none;
+  }
+}
+
+/* Opening at a place from the address: everything takes its place at once, for a frame */
+.scrapbook__stage[data-instant] * {
+  transition: none !important;
+}

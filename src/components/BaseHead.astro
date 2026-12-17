@@ -25,15 +25,19 @@ const fullTitle = title === 'Home' ? 'Diogo Palhais - Senior Software Engineer' 
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="generator" content={Astro.generator} />
 
-<!-- Favicon -->
-<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<!-- Icons: my photo, as on the homepage (made from images/profile-glass.webp) -->
+<link rel="icon" type="image/png" href="/favicon.png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
-<!-- Font Preconnect -->
+<!-- Fonts: Allo to read and for display, with tabular figures for numbers (self-hosted,
+     global.css; its regular weight preloaded, as the first screen is set in it); Barlow
+     Condensed for the packaging labels (crates, the announcement); Permanent Marker for the
+     crates' names and the section headings; Reenie Beanie for the few things still written
+     by hand. Code uses the system's monospace -->
+<link rel="preload" href="/fonts/allo/Allo-Regular.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-
-<!-- Devicon - Tech Stack Icons (deferred) -->
-<link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/devicon.min.css" media="print" onload="this.media='all'" />
-<noscript><link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/devicon.min.css" /></noscript>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Permanent+Marker&family=Reenie+Beanie&display=swap" />
 
 <!-- Canonical URL -->
 <link rel="canonical" href={canonicalURL} />
@@ -43,10 +47,6 @@ const fullTitle = title === 'Home' ? 'Diogo Palhais - Senior Software Engineer' 
 <meta name="title" content={fullTitle} />
 <meta name="description" content={description} />
 <meta name="author" content="Diogo Palhais" />
-
-<!-- Theme Color -->
-<meta name="theme-color" content="#09090b" />
-<meta name="color-scheme" content="dark" />
 
 <!-- Open Graph / Facebook -->
 <meta property="og:type" content={type} />
@@ -69,9 +69,6 @@ const fullTitle = title === 'Home' ? 'Diogo Palhais - Senior Software Engineer' 
 
 <!-- Sitemap -->
 <link rel="sitemap" href="/sitemap-index.xml" />
-
-<!-- View Transitions -->
-<meta name="view-transition" content="same-origin" />
 
 <!-- Cloudflare Web Analytics -->
 <script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "886eea47f5854fce93aaaa594dea7e60"}'></script>

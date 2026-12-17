@@ -1,0 +1,846 @@
+/*
+ * The things stuck in the scrapbook (ScrapbookItem.jsx). Every size is in --pu, a hundredth
+ * of a page's width (1cqw on a page, Scrapbook.css), so a thing keeps its size against the
+ * page. Its width is --w of those; its words grow with it. Every word is written by hand.
+ */
+
+.sbi {
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+  width: calc(var(--pu) * var(--w));
+  margin: 0;
+  rotate: var(--tilt);
+  color: #1f1d1a;
+  font-family: var(--font-hand);
+  line-height: 1;
+}
+
+.sbi p,
+.sbi ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- pictures ---------- */
+
+.sbi--picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: rgb(43 38 32 / 0.06);
+}
+
+.sbi--picture:is([data-kind='cutout'], [data-kind='sticker'], [data-kind='ink']) img {
+  background: none;
+}
+
+/* A rubber stamp's print: ink soaked into the paper under it, pressed a little unevenly */
+.sbi--picture[data-kind='ink'] img {
+  opacity: 0.9;
+  mix-blend-mode: multiply;
+}
+
+/* A print: a photo with a white border, taped at the top */
+/* (every photo: a thin white border) */
+.sbi--picture[data-kind='print'] {
+  padding: calc(var(--pu) * 0.9);
+  background: #fffdf8;
+}
+
+.sbi--picture[data-kind='print']::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--pu) * -2.2);
+  left: 50%;
+  width: calc(var(--pu) * 15);
+  height: calc(var(--pu) * 4.4);
+  translate: -50% 0;
+  rotate: calc(var(--tilt) * -1.4 + 2deg);
+  background: rgb(240 224 168 / 0.78);
+  z-index: 1;
+}
+
+/* (its ends torn, as the strips of tape in the list are) */
+.sbi--picture:is([data-kind='print'], [data-kind='plain'])::before,
+.sbi--picture[data-fix='corners']::after,
+.sbi-poster__picture::before {
+  clip-path: polygon(0 0, 100% 0, 97.5% 18%, 100% 36%, 97.5% 54%, 100% 72%, 97.5% 90%, 100% 100%, 0 100%, 2.5% 82%, 0 64%, 2.5% 46%, 0 28%, 2.5% 10%);
+}
+
+/* Held by a strip of tape of its own in the list instead (ScrapbookPicture.fix) */
+.sbi--picture[data-fix='none']::before {
+  content: none;
+}
+
+/* ...or by a strip across each top corner (its caption is written under the bottom ones) */
+.sbi--picture[data-fix='corners']::before,
+.sbi--picture[data-fix='corners']::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--pu) * -1) auto auto calc(var(--pu) * -4.4);
+  width: calc(var(--pu) * 13);
+  height: calc(var(--pu) * 4.2);
+  translate: none;
+  rotate: -42deg;
+  background: rgb(240 224 168 / 0.78);
+  z-index: 1;
+}
+
+.sbi--picture[data-fix='corners']::after {
+  inset: calc(var(--pu) * -1) calc(var(--pu) * -4.4) auto auto;
+  rotate: 47deg;
+}
+
+/* A polaroid: a wide white foot, written on */
+.sbi--picture[data-kind='polaroid'] {
+  padding: calc(var(--pu) * 2.2) calc(var(--pu) * 2.2) calc(var(--pu) * 11);
+  background: #fffefb;
+}
+
+.sbi--picture[data-kind='polaroid'] .sbi-caption {
+  /* Centred on the foot, only as wide as its words, so the underline is too */
+  inset: auto auto calc(var(--pu) * 2.6) 50%;
+  translate: -50% 0;
+  font-size: calc(var(--pu) * 6.4);
+  text-align: center;
+  rotate: none;
+}
+
+/* A postage stamp: a white edge, its perforations real holes (a mask of circles on the
+   edges, after Temani Afif's), */
+
+.sbi-stamp {
+  --r: calc(var(--pu) * 0.85);
+  display: block;
+  padding: calc(var(--r) * 2.4);
+  background: #fffefa;
+  mask:
+    radial-gradient(var(--r), #0000 98%, #000) round calc(var(--r) * -1.5) calc(var(--r) * -1.5) / calc(var(--r) * 3) calc(var(--r) * 3),
+    linear-gradient(#000 0 0) no-repeat 50% / calc(100% - var(--r) * 3) calc(100% - var(--r) * 3);
+}
+
+.sbi--picture[data-kind='stamp'] img {
+  outline: 1px solid rgb(0 0 0 / 0.08);
+}
+
+/* A pin badge: the picture round, in a white rim, with a shine across the top */
+.sbi-button {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  padding: calc(var(--pu) * 0.7);
+  border-radius: 50%;
+  background: #fffefa;
+  box-shadow: 0 calc(var(--pu) * 0.4) 0 rgb(0 0 0 / 0.12);
+}
+
+.sbi-button img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.sbi-button::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--pu) * 0.7);
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 24%, rgb(255 255 255 / 0.45), transparent 42%);
+  pointer-events: none;
+}
+
+/* Its name written under it, a little smaller than other captions */
+.sbi--picture[data-kind='button'] .sbi-caption {
+  right: auto;
+  left: 50%;
+  bottom: calc(var(--pu) * -6.4);
+  translate: -50% 0;
+  font-size: calc(var(--pu) * 4.8);
+}
+
+/* Torn out of a magazine: a ragged edge, */
+
+.sbi-torn {
+  display: block;
+}
+
+
+/* Covers and posters get a strip of tape across one corner */
+.sbi--picture[data-kind='plain']::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--pu) * -1.4);
+  right: calc(var(--pu) * -3);
+  width: calc(var(--pu) * 12);
+  height: calc(var(--pu) * 3.8);
+  rotate: 38deg;
+  background: rgb(240 224 168 / 0.78);
+  z-index: 1;
+}
+
+
+
+/* A picture's title, written under it: heavier than the rest, as if the pen pressed harder
+   (an outline of the same ink round each letter), and underlined by hand with the same pen,
+   a stroke that wavers a little */
+.sbi-caption {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--pu) * -7);
+  padding-bottom: 0.1em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M1.5 5.6C18 4.2 31 6.4 50 5.1S82 4.2 98.5 4.6' fill='none' stroke='%2324211d' stroke-width='2.1' stroke-linecap='round'/%3E%3C/svg%3E") left bottom / 100% 0.3em no-repeat;
+  color: #24211d;
+  font-size: calc(var(--pu) * 6);
+  -webkit-text-stroke: calc(var(--pu) * 0.16) currentColor;
+  paint-order: stroke fill;
+  white-space: nowrap;
+  rotate: calc(var(--tilt) * -1);
+}
+
+/* Written from the picture's left edge instead, clear of a picture that overlaps its right */
+.sbi-caption[data-at='left'] {
+  right: auto;
+  left: 0;
+}
+
+/* Its other places (labelAt), over a polaroid's or a button's own: in the middle, or over
+   the picture instead of under it */
+.sbi--picture .sbi-caption[data-at='center'],
+.sbi--picture .sbi-caption[data-at='top'] {
+  right: auto;
+  left: 50%;
+  translate: -50% 0;
+}
+
+.sbi--picture .sbi-caption[data-at^='top'] {
+  top: calc(var(--pu) * -7.6);
+  bottom: auto;
+}
+
+.sbi--picture .sbi-caption[data-at='top-left'] {
+  right: auto;
+  left: 0;
+}
+
+.sbi--picture .sbi-caption[data-at='top-right'] {
+  right: 0;
+  left: auto;
+}
+
+/* Moved from there (labelX, labelY): within its rotate, which undoes the picture's tilt, so
+   across and down are the page's */
+.sbi-caption {
+  transform: translate(calc(var(--pu) * var(--lx, 0)), calc(var(--pu) * var(--ly, 0)));
+}
+
+/* ---------- patterns: tape ---------- */
+
+/* Masking tape, or a plain coloured paper */
+.sbi--tape[data-pattern='plain'] {
+  background: color-mix(in srgb, var(--c) 82%, #fffdf6);
+}
+
+/* See-through tape printed with squares, like the paper */
+.sbi--tape[data-pattern='grid'] {
+  background:
+    linear-gradient(color-mix(in srgb, var(--c) 45%, transparent) 1px, transparent 1px) 0 0 / calc(var(--pu) * 1.6) calc(var(--pu) * 1.6),
+    linear-gradient(90deg, color-mix(in srgb, var(--c) 45%, transparent) 1px, transparent 1px) 0 0 / calc(var(--pu) * 1.6) calc(var(--pu) * 1.6),
+    color-mix(in srgb, var(--c) 14%, #fffdf6);
+}
+
+/* Hazard tape: black and yellow stripes */
+.sbi--tape[data-pattern='hazard'] {
+  background: repeating-linear-gradient(-45deg, #23211e 0 calc(var(--pu) * 1.3), var(--c) 0 calc(var(--pu) * 2.6));
+}
+
+/* A tape measure: millimetres along its top edge, a longer mark every half centimetre */
+.sbi--tape[data-pattern='ruler'] {
+  background:
+    repeating-linear-gradient(90deg, #23211e 0 1px, transparent 1px calc(var(--pu) * 1.2)) top / 100% 30% no-repeat,
+    repeating-linear-gradient(90deg, #23211e 0 1.5px, transparent 1.5px calc(var(--pu) * 6)) top / 100% 55% no-repeat,
+    var(--c);
+}
+
+/* Paper tape: see-through, its ends torn */
+.sbi--tape {
+  height: calc(var(--pu) * var(--w) * 0.22);
+  opacity: 0.86;
+  mix-blend-mode: multiply;
+  clip-path: polygon(0 0, 100% 0, 97.5% 18%, 100% 36%, 97.5% 54%, 100% 72%, 97.5% 90%, 100% 100%, 0 100%, 2.5% 82%, 0 64%, 2.5% 46%, 0 28%, 2.5% 10%);
+}
+
+/* ---------- tickets and receipts ---------- */
+
+/* A ticket: a coloured band, its words, and a stub cut off at the notches */
+.sbi-ticket__body {
+  display: flex;
+  min-height: calc(var(--pu) * var(--w) * 0.42);
+  background: #f7f0dd;
+  border-left: calc(var(--pu) * 2.2) solid var(--c);
+  mask:
+    radial-gradient(circle at 76% 0, #0000 calc(var(--pu) * 1.6), #000 calc(var(--pu) * 1.7)) top / 100% 51% no-repeat,
+    radial-gradient(circle at 76% 100%, #0000 calc(var(--pu) * 1.6), #000 calc(var(--pu) * 1.7)) bottom / 100% 51% no-repeat;
+}
+
+.sbi-ticket__main {
+  display: flex;
+  flex: 0 0 74%;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--pu) * var(--w) * 0.02);
+  padding: calc(var(--pu) * 2) calc(var(--pu) * 2.6);
+}
+
+.sbi-ticket__title {
+  font-family: var(--font-marker);
+  font-size: calc(var(--pu) * var(--w) * 0.075);
+  color: var(--c);
+}
+
+.sbi-ticket__line {
+  font-size: calc(var(--pu) * var(--w) * 0.09);
+}
+
+.sbi-ticket__stub {
+  flex: 1;
+  padding: calc(var(--pu) * 2.4) calc(var(--pu) * 2);
+  border-left: 1.5px dashed rgb(31 29 26 / 0.35);
+}
+
+.sbi-barcode {
+  display: block;
+  height: 100%;
+  min-height: calc(var(--pu) * 5);
+  background: repeating-linear-gradient(
+    0deg,
+    #2a2723 0 1px,
+    transparent 1px 3px,
+    #2a2723 3px 5px,
+    transparent 5px 6px,
+    #2a2723 6px 7px,
+    transparent 7px 10px
+  );
+  opacity: 0.8;
+}
+
+/* A till receipt: white, its foot torn off in teeth */
+.sbi-receipt__body {
+  padding: calc(var(--pu) * 3) calc(var(--pu) * 3.2) calc(var(--pu) * 4.4);
+  background: #fffefb;
+  font-size: calc(var(--pu) * var(--size, var(--w) * 0.13));
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 1.4 * var(--pu)),
+    93.75% 100%,
+    87.5% calc(100% - 1.4 * var(--pu)),
+    81.25% 100%,
+    75% calc(100% - 1.4 * var(--pu)),
+    68.75% 100%,
+    62.5% calc(100% - 1.4 * var(--pu)),
+    56.25% 100%,
+    50% calc(100% - 1.4 * var(--pu)),
+    43.75% 100%,
+    37.5% calc(100% - 1.4 * var(--pu)),
+    31.25% 100%,
+    25% calc(100% - 1.4 * var(--pu)),
+    18.75% 100%,
+    12.5% calc(100% - 1.4 * var(--pu)),
+    6.25% 100%,
+    0 calc(100% - 1.4 * var(--pu))
+  );
+}
+
+.sbi-receipt__title {
+  padding-bottom: calc(var(--pu) * 1.6);
+  border-bottom: 1.5px dashed rgb(31 29 26 / 0.35);
+  font-family: var(--font-marker);
+  font-size: 0.78em;
+  text-align: center;
+}
+
+.sbi-receipt__lines {
+  display: grid;
+  gap: calc(var(--pu) * 0.8);
+  padding-block: calc(var(--pu) * 1.8);
+}
+
+.sbi-receipt__total {
+  display: flex;
+  justify-content: space-between;
+  padding-block: calc(var(--pu) * 1.4) calc(var(--pu) * 2);
+  border-top: 1.5px dashed rgb(31 29 26 / 0.35);
+}
+
+
+/* ---------- tags, labels, notes ---------- */
+
+/* A luggage tag on its string, a hole punched near the top */
+.sbi-tag__string {
+  position: absolute;
+  bottom: 88%;
+  left: 50%;
+  width: 45%;
+  translate: -50% 0;
+  overflow: visible;
+}
+
+.sbi-tag__card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1.75;
+  padding-top: 30%;
+  background: var(--c);
+  color: var(--ink);
+  clip-path: polygon(28% 0, 72% 0, 100% 16%, 100% 100%, 0 100%, 0 16%);
+}
+
+.sbi-tag__card::before {
+  content: '';
+  position: absolute;
+  top: 9%;
+  left: 50%;
+  width: 22%;
+  aspect-ratio: 1;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: #f8f7f3;
+  box-shadow: 0 0 0 calc(var(--pu) * 0.7) rgb(255 255 255 / 0.55);
+}
+
+.sbi-tag__text {
+  font-family: var(--font-marker);
+  font-size: calc(var(--pu) * var(--w) * 0.19);
+  writing-mode: vertical-rl;
+}
+
+/* A strip of label, the words on it in marker */
+.sbi--label {
+  width: auto;
+  padding: 0.3em 0.6em 0.2em;
+  background: var(--c);
+  color: var(--ink);
+  font-family: var(--font-marker);
+  font-size: calc(var(--pu) * var(--w) * 0.16);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+/* A sticky note, its corner lifting */
+.sbi--note {
+  aspect-ratio: 1;
+  padding: calc(var(--pu) * var(--w) * 0.13) calc(var(--pu) * var(--w) * 0.1);
+  background: linear-gradient(170deg, color-mix(in srgb, var(--c) 58%, #fff), color-mix(in srgb, var(--c) 70%, #fff));
+  font-size: calc(var(--pu) * var(--w) * 0.2);
+  line-height: 1.05;
+}
+
+.sbi--note::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22%;
+  height: 22%;
+  background: linear-gradient(135deg, transparent 50%, rgb(0 0 0 / 0.08) 50%, rgb(255 255 255 / 0.5));
+}
+
+.sbi-note__list {
+  display: grid;
+  gap: 0.2em;
+}
+
+/* A note with a heading: smaller writing, so longer names fit, and a plain list under it, no boxes */
+.sbi--note[data-titled] {
+  font-size: calc(var(--pu) * var(--w) * 0.14);
+}
+
+.sbi-note__title {
+  margin-bottom: 0.35em;
+  font-family: var(--font-marker);
+  font-size: 0.64em;
+  text-transform: lowercase;
+  color: #5a554e;
+}
+
+.sbi--note[data-titled] .sbi-note__list li::before {
+  display: none;
+}
+
+.sbi-note__list li {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+}
+
+.sbi-note__list li::before {
+  content: '';
+  flex: none;
+  width: 0.55em;
+  height: 0.55em;
+  border: 0.08em solid currentColor;
+  border-radius: 0.08em;
+  rotate: -4deg;
+}
+
+/* ---------- doodles, rubber stamps ---------- */
+
+/* A disc of flat colour, square, as wide as --w */
+.sbi--disc {
+  height: auto;
+}
+
+/* A doodle in pen or pencil, drawn on the page */
+.sbi--doodle {
+  height: auto;
+  overflow: visible;
+  opacity: 0.88;
+}
+
+/* A patch filled in with a marker: its ink soaks into the paper, so it multiplies with it */
+.sbi--marker {
+  height: auto;
+  overflow: visible;
+  mix-blend-mode: multiply;
+}
+
+.sbi--marker polygon {
+  mix-blend-mode: multiply;
+}
+
+/* A drawing in pencil, marker and ink */
+.sbi--drawing {
+  height: auto;
+  overflow: visible;
+}
+
+/* A rubber stamp, inked a little unevenly */
+.sbi--mark {
+  width: auto;
+  padding: 0.1em 0.45em 0;
+  border: 0.1em solid var(--c);
+  border-radius: 0.2em;
+  color: var(--c);
+  font-family: var(--font-marker);
+  font-size: calc(var(--pu) * var(--w) * 0.2);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.78;
+  mix-blend-mode: multiply;
+}
+
+/* ---------- links ---------- */
+
+/* A thing that's a link: the link holds its place and tilt, the thing sits in it. The pointer
+   shows it is a link, and a ring of ink shows it to the keyboard */
+.sbi-link {
+  position: absolute;
+  display: block;
+  rotate: var(--tilt);
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sbi-link > .sbi {
+  position: relative;
+  rotate: none;
+}
+
+.sbi-link:focus-visible {
+  outline: 2px solid #1f1d1a;
+  outline-offset: calc(var(--pu) * 1);
+  border-radius: calc(var(--pu) * 1);
+}
+
+/* ---------- words written on the page ---------- */
+
+/* Written a size up from each item's own --size, so the words read easily; quiet notes (the
+   small print) keep theirs */
+.sbi--text {
+  font-size: calc(var(--pu) * var(--size) * 1.1);
+  line-height: 1.08;
+  color: #24211d;
+}
+
+/* Under a spread's title, one after another */
+.sbi--text[data-flow] {
+  position: relative;
+  width: auto;
+  margin-top: calc(var(--pu) * 3.4);
+  /* Each block a little off true: its own lean, and a start a little in or out */
+  rotate: var(--lean, 0deg);
+  translate: var(--shift, 0) 0;
+  transform-origin: left top;
+}
+
+.sbi--text[data-flow] + .sbi--text[data-flow] {
+  margin-top: calc(var(--pu) * 2.6);
+}
+
+.sbi--text[data-quiet] {
+  font-size: calc(var(--pu) * var(--size));
+  /* a dark ink that lets the paper through a little, so it reads on coloured pages too */
+  color: color-mix(in oklab, #24211d 74%, transparent);
+  line-height: 1.15;
+}
+
+.sbi-text__heading {
+  margin: 0 0 calc(var(--pu) * 1.2);
+  rotate: calc(var(--lean, 0deg) * -1.4);
+  transform-origin: left center;
+  font-family: var(--font-marker);
+  font-size: calc(var(--pu) * 4.4);
+  font-weight: 400;
+  line-height: 1;
+  text-transform: lowercase;
+  /* a dark grey, quieter than the words under it */
+  color: #78726a;
+}
+
+.sbi-text__body {
+  text-wrap: pretty;
+}
+
+/* A highlight and what comes straight after it, never split across lines */
+.sbi-nowrap {
+  white-space: nowrap;
+}
+
+/* A word written by hand: off the line by --y, leaning by --r */
+.hw {
+  display: inline-block;
+  rotate: var(--r, 0deg);
+  translate: 0 var(--y, 0);
+  opacity: var(--ink-o, 1);
+}
+
+/* ---------- the latest from Seen ---------- */
+
+.sbi-live__grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  /* room under each poster for its tag */
+  gap: calc(var(--pu) * 4) calc(var(--pu) * 3);
+}
+
+.sbi-poster {
+  position: relative;
+  rotate: var(--lean);
+}
+
+.sbi-poster__link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A poster, a strip of tape across its top */
+.sbi-poster__picture {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  background: rgb(43 38 32 / 0.08);
+}
+
+.sbi-poster__picture::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--pu) * -1.6);
+  left: 50%;
+  width: calc(var(--pu) * 10);
+  height: calc(var(--pu) * 3.2);
+  translate: -50% 0;
+  rotate: calc(var(--lean) * -2);
+  background: rgb(240 224 168 / 0.78);
+  z-index: 1;
+}
+
+.sbi-poster__picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sbi-poster__title {
+  display: -webkit-box;
+  margin-top: calc(var(--pu) * 1.4);
+  overflow: hidden;
+  font-size: calc(var(--pu) * 4.2);
+  line-height: 1;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sbi-poster__tag {
+  /* A white tag across the poster's foot, mostly below it, so the poster shows whole: the
+     numbers big, the S, E and /10 (the same on every poster) small and quiet */
+  position: absolute;
+  right: calc(var(--pu) * 1);
+  bottom: calc(var(--pu) * -2.6);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--pu) * 0.9);
+  padding: calc(var(--pu) * 0.2) calc(var(--pu) * 0.9) 0;
+  border-radius: calc(var(--pu) * 0.4);
+  background: #fdfcf8;
+  color: #24211d;
+  font-family: var(--font-hand);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sbi-poster__tag > span {
+  display: flex;
+  align-items: baseline;
+}
+
+.sbi-poster__tag b {
+  margin-left: calc(var(--pu) * 0.15);
+  font-size: calc(var(--pu) * 5.2);
+  font-weight: 400;
+  line-height: 0.95;
+  -webkit-text-stroke: calc(var(--pu) * 0.08) currentColor;
+}
+
+.sbi-poster__tag b:first-child {
+  margin-left: 0;
+}
+
+.sbi-poster__tag small {
+  margin-left: calc(var(--pu) * 0.15);
+  color: #8a847b;
+  font-size: calc(var(--pu) * 2.8);
+}
+
+.sbi-poster__tag small:first-child {
+  margin-left: 0;
+}
+
+.sbi-poster__tag .sbi-poster__gap {
+  margin-left: calc(var(--pu) * 0.7);
+}
+
+/* Between the episode and the rating */
+.sbi-poster__dot {
+  width: calc(var(--pu) * 0.6);
+  height: calc(var(--pu) * 0.6);
+  border-radius: 50%;
+  background: #c9c3b8;
+}
+
+.sbi-poster__link {
+  cursor: pointer;
+}
+
+.sbi-poster__link:focus-visible {
+  outline: 2px solid #1f1d1a;
+  outline-offset: calc(var(--pu) * 0.8);
+}
+
+.sbi-live__empty {
+  font-size: calc(var(--pu) * 5);
+  color: #77726a;
+}
+
+/* ---------- logos ---------- */
+
+/* A brand's logo as a die-cut sticker: a circle in its colour, a white edge */
+.sbi--logo {
+  height: auto;
+  aspect-ratio: 1;
+  overflow: visible;
+}
+
+/* A rubber stamp: the brand's ink, pressed unevenly */
+.sbi--logo[data-look='stamp'] {
+  opacity: 0.85;
+  mix-blend-mode: multiply;
+}
+
+/* ---------- marked words ---------- */
+
+/* Words that matter, marked under with a yellow highlighter */
+.sbi-mark {
+  padding: 0 0.08em;
+  background: linear-gradient(transparent 58%, rgb(245 201 51 / 0.7) 58% 94%, transparent 94%);
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Words underlined in pen, in the same ink as the words: a line drawn quickly, never quite
+   straight, a little under the letters */
+.sbi-under {
+  padding-bottom: 0.1em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M1 5.5 C 18 3.8, 34 6.6, 52 5 S 84 3.6, 99 4.8' fill='none' stroke='%2324211d' stroke-width='1.5' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 100% / 100% 0.32em no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Words written over again: the same hand, in heavier, darker ink */
+.sbi-bold {
+  font-weight: inherit;
+  color: #14120f;
+  -webkit-text-stroke: 0.045em currentColor;
+}
+
+/* ---------- shadows ---------- */
+
+/*
+ * What's stuck in lies a paper's thickness over the page, so it casts a thin shadow there:
+ * close and soft under it, a hair's width all round. The light comes from the top left, as on
+ * the cardstock sheets (Scrapbook.css). Paper with a cut edge (a ticket's notches, a
+ * receipt's teeth, a stamp's holes, a cutout) gets its shadow from its own shape. Tape and
+ * rubber stamps are see-through or ink, and cast none.
+ */
+.sbi {
+  --shade: rgb(40 30 20 / 0.24);
+  --shade-edge: rgb(40 30 20 / 0.2);
+  --cast: calc(var(--pu) * 0.18) calc(var(--pu) * 0.4) calc(var(--pu) * 0.7) var(--shade), 0 0 calc(var(--pu) * 0.16) var(--shade-edge);
+  --cast-cut: drop-shadow(calc(var(--pu) * 0.16) calc(var(--pu) * 0.34) calc(var(--pu) * 0.32) var(--shade)) drop-shadow(0 0 calc(var(--pu) * 0.08) var(--shade-edge));
+  /* A sticker is thinner than paper: its shadow is closer still */
+  --cast-thin: drop-shadow(calc(var(--pu) * 0.08) calc(var(--pu) * 0.2) calc(var(--pu) * 0.18) rgb(40 30 20 / 0.3));
+}
+
+.sbi--picture:is([data-kind='print'], [data-kind='polaroid']),
+.sbi--picture[data-kind='plain'] img,
+.sbi--label,
+.sbi--note,
+.sbi-poster__picture {
+  box-shadow: var(--cast);
+}
+
+.sbi-poster__tag {
+  box-shadow: 0 calc(var(--pu) * 0.15) calc(var(--pu) * 0.3) rgb(40 30 20 / 0.28);
+}
+
+.sbi-button {
+  box-shadow: 0 calc(var(--pu) * 0.4) 0 rgb(0 0 0 / 0.12), var(--cast);
+}
+
+/* A sticky note holds by its top edge: the rest lifts, and its shadow falls further */
+.sbi--note {
+  box-shadow: calc(var(--pu) * 0.3) calc(var(--pu) * 1) calc(var(--pu) * 1.3) calc(var(--pu) * -0.4) rgb(40 30 20 / 0.32), 0 0 calc(var(--pu) * 0.16) var(--shade-edge);
+}
+
+.sbi--ticket,
+.sbi--receipt,
+.sbi--tag,
+.sbi--picture:is([data-kind='stamp'], [data-kind='torn']),
+.sbi--picture[data-kind='cutout'] img {
+  filter: var(--cast-cut);
+}
+
+.sbi--picture[data-kind='sticker'] img,
+.sbi--disc,
+.sbi--logo:not([data-look='stamp']) {
+  filter: var(--cast-thin);
+}

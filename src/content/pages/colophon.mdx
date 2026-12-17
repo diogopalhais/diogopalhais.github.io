@@ -1,39 +1,57 @@
 ---
 title: colophon
-description: How this digital garden was built, the technology stack, and design philosophy behind it.
+description: How this site is built, from the framework and the scrapbook to the fonts, skies, data, hosting and licences.
 ---
-
-A peek behind the curtain at how this site was built.
 
 ## Stack
 
-- **Astro** — Static site framework
-- **React 19** — Interactive components
-- **Tailwind CSS v4** — Styling
-- **Motion** — Animations
+- **Astro** — Static site framework, with view transitions between pages
+- **React 19** — The interactive parts: the scrapbook, what's playing and the glass panel
+- **Tailwind CSS v4** — Styling, with plain CSS beside it
 - **MDX** — Content
 - **TypeScript** — Type safety
-- **Cloudflare Workers** — Serverless APIs (Spotify, Trakt)
+- **Three.js** — Models the crates, saved as pictures
+- **Cloudflare Workers** — Serverless APIs (Spotify, the visit counter)
+
+## The scrapbook
+
+Most of the site is one book on the homepage: who I am, my work, the tools I use, what I watch, play and listen to, Porto, trips and photos. Its leaves turn in CSS 3D. Each paper page bends as it turns, on a small spring written for it. Every page has its own address, so a link can open the book at that page.
+
+The writing in it is set in a handwriting font, each word a little off its line. The paper's colours come from a poster, Japanese Wine Day by E. Richter.
 
 ## Typography
 
-- **Inter** — UI and body text
-- **JetBrains Mono** — Code
+- **Allo** — Body text, numbers and labels, and its rounded bold for titles
+- **Permanent Marker** — The scrapbook's headings and index tabs
+- **Reenie Beanie** — Handwriting, in the scrapbook and in notes around the site
 
-## Colors
+## Colours
 
-| Role | Value |
-|------|-------|
-| Background | `#000000` |
-| Card | `#0a0a0a` |
-| Accent | `oklch(0.67 0.185 55)` |
-| Text | `#F8EDD9` |
+The page is a night sky with clouds. It has six themes: Halo (the default), Night, Dragão, Aurora, Ember and Dusk. The sparkle on the clouds opens them, and the one you pick is kept for your next visit.
+
+Text is `#ededed` on every theme. There is no accent colour: links stand out by weight and an underline.
+
+## Data
+
+- **Weather** — The weather in Porto, from [Open-Meteo](https://open-meteo.com)
+- **Films, shows and games** — From Seen, the media tracker I built and host. Film and show posters and metadata come from [TMDB](https://www.themoviedb.org), and game covers from [IGDB](https://www.igdb.com). This product uses the TMDB API but is not endorsed or certified by TMDB.
+- **Music** — What I'm listening to, from Spotify, through a Cloudflare Worker: it shows under the weather while something plays
+- **Visits** — A count on the homepage, through a Cloudflare Worker: one per browser session. It keeps the total and the last visitor's city and country, nothing else: no IP address, no cookie, no history
 
 ## Hosting
 
 Static site on [GitHub Pages](https://pages.github.com). Serverless functions on [Cloudflare Workers](https://workers.cloudflare.com).
 
-## License
+The [first version of this site](/v1/) is kept as it was.
+
+## Licence
 
 Content: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Code: MIT.
 
+The glass panels use [liquid-glass](https://github.com/bilalgursen/liquid-glass), by bilalgursen on GitHub, under the MIT licence.
+
+The iPhone on the scrapbook's uses page is cut from [a photo by メイド理世](https://commons.wikimedia.org/wiki/File:Back_view_of_iPhone_16_Plus_Black.jpg), with the store's security cable removed. It is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), as is the original.
+
+The Fujifilm X-T100 on the same page is cut from [a photo by Artemas Liu](https://www.flickr.com/photos/48144725@N02/30641699168), under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), with its background removed.
+
+The Xbox controller on the scrapbook's games pages is cut from [a photo by uKER](https://commons.wikimedia.org/wiki/File:Xbox_Series_Controller_Carbon_Black.jpg), with its background removed. It is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), as is the original.

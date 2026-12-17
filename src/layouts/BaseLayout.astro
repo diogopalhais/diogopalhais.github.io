@@ -1,7 +1,12 @@
 ---
 import BaseHead from '@components/BaseHead.astro';
-import Header from '@components/Header.astro';
-import Footer from '@components/Footer.astro';
+import TopBar from '@components/TopBar.astro';
+import CopyToast from '@components/CopyToast.astro';
+import ScrollFade from '@components/ScrollFade.astro';
+import GrainSky from '@components/GrainSky.astro';
+import SkyThemes from '@components/SkyThemes.astro';
+import { ViewTransitions } from 'astro:transitions';
+import { hueForPath, type Hue } from '@/data/sections';
 import '@/styles/global.css';
 
 export interface Props {
@@ -10,13 +15,32 @@ export interface Props {
   image?: string;
   type?: 'website' | 'article';
   publishedTime?: Date;
+  /** Overrides the hue derived from the URL's section */
+  hue?: Hue;
+  /** Leaves out the top bar (the homepage navigates by its crates) */
+  bare?: boolean;
+  /** For a page inside a section: the section, shown in the top bar after home */
+  parent?: { href: string; label: string };
+  /** Stands the page in the sky (on for every page with a top bar; a bare page asks for it) */
+  sky?: boolean;
+  /** The top bar on the wide column, for a page whose content runs across it */
+  wide?: boolean;
 }
 
-const { title, description, image, type, publishedTime } = Astro.props;
+const { title, description, image, type, publishedTime, hue: hueOverride, bare = false, parent, sky: skyProp, wide = false } = Astro.props;
+const hue = hueOverride ?? hueForPath(Astro.url.pathname);
+
+// The site's pages stand in the homepage's sky (its theme too): the night behind them, the
+// clouds at their foot. Not the homepage (bare: it is a sky of its own); a bare page with a
+// top bar of its own (a project's) asks for it. (The first version of the site is saved as
+// it was, in public/v1/)
+const sky = skyProp ?? !bare;
+const Page = sky ? GrainSky : Fragment;
+const pageProps = sky ? { page: true, themes: true, class: 'page-sky' } : {};
 ---
 
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <BaseHead
       title={title}
@@ -25,30 +49,85 @@ const { title, description, image, type, publishedTime } = Astro.props;
       type={type}
       publishedTime={publishedTime}
     />
+    <ViewTransitions />
   </head>
-  <body class="flex min-h-screen flex-col">
-    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-background focus:font-medium">
+  <body data-hue={hue} class="has-sky">
+    <a href="#main-content" class="skip-link">
       Skip to content
     </a>
-    <Header />
-    <main id="main-content" class="flex-1">
-      <slot />
-    </main>
-    <Footer />
+    <Page {...pageProps}>
+      {!bare && <TopBar parent={parent} current={title} wide={wide} />}
+      <main id="main-content">
+        <slot />
+      </main>
+      <ScrollFade />
+    </Page>
+    <CopyToast />
+    <!-- The sky's themes, an easter egg opened from the clouds (the homepage's and every
+         page's: GrainSky's themes) -->
+    <SkyThemes />
 
     <script>
-      import { initAnimations } from '@lib/animations';
-      
-      // Initialize animations on page load
-      document.addEventListener('DOMContentLoaded', () => {
-        initAnimations();
+      import { applySkyTheme } from '@lib/sky-theme';
+      import { placeOf, visit } from '@lib/visits';
+
+      // The visit counter (lib/visits.ts): this visit counted, once a session and never for
+      // my own browser, from any page; the homepage shows the count (data-visits)
+      document.addEventListener('astro:page-load', async () => {
+        const visits = await visit();
+        const line = document.querySelector<HTMLElement>('[data-visits]');
+        if (!visits || !line) return;
+        const count = `${visits.count.toLocaleString('en')} ${visits.count === 1 ? 'visit' : 'visits'}`;
+        line.querySelector('.visits__last')!.textContent = visits.last ? `Last visitor from ${placeOf(visits.last)}` : '';
+        line.querySelector('.visits__count')!.textContent = count;
+        line.querySelector('.visits__me')!.textContent = visits.me ? 'not counting you' : '';
+        line.hidden = false;
       });
 
-      // Re-initialize on view transitions
-      document.addEventListener('astro:page-load', () => {
-        initAnimations();
+      // Back and forward put the page back where it was scrolled, with a plain scrollTo
+      // between the swap and astro:after-swap. The site scrolls smoothly (global.css), which
+      // would animate that from the top: a crate's sticker flying home would aim for where
+      // the crate sat at the top, then the page would slide under it. So the page jumps
+      // there for the swap, and scrolls smoothly again after it
+      // A page reached by a client-side navigation skips the first-load entrances
+      // (.preview-enter in global.css)
+      document.addEventListener('astro:before-swap', (event) => {
+        event.newDocument.documentElement.style.scrollBehavior = 'auto';
+        event.newDocument.documentElement.classList.add('is-navigating');
+        // The sky theme the visitor picked, carried to the page a click leads to (it comes
+        // in as built, in the default theme): its mark and its clouds, before it shows
+        const theme = document.documentElement.dataset.skyTheme;
+        if (theme) applySkyTheme(event.newDocument, theme);
+      });
+      document.addEventListener('astro:after-swap', () => {
+        document.documentElement.style.removeProperty('scroll-behavior');
+        if (!document.documentElement.getAttribute('style')) document.documentElement.removeAttribute('style');
       });
     </script>
+    <style>
+      /* Off screen until focused, then it slides in */
+      .skip-link {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        z-index: 50;
+        padding: 12px;
+        background: var(--color-foreground);
+        color: var(--color-background);
+        translate: 0 -200%;
+      }
+
+      .skip-link:focus {
+        translate: 0 0;
+      }
+
+      /* Under the sky (every page, the homepage's own sky too), the page's own colour is the
+         sky's ground: the scroll fade, anything else in the page colour, and what shows past
+         the page's ends on a phone then match it */
+      .has-sky {
+        --color-background: var(--sky);
+      }
+    </style>
   </body>
 </html>
 

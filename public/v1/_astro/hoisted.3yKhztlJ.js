@@ -1,0 +1,1 @@
+import"./Header.astro_astro_type_script_index_0_lang.CnThwxI9.js";document.querySelectorAll(".content-container article a").forEach(e=>{e.setAttribute("target","_blank"),e.setAttribute("rel","noopener noreferrer")});

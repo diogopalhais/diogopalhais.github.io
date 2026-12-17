@@ -1,92 +1,190 @@
 @import "tailwindcss";
 
-/* ===== Theme Configuration ===== */
+/* The site is only ever dark (the night sky): Tailwind's dark: variant always applies, and
+   the page says it is dark (color-scheme, below), so the liquid glass draws its dark glass
+   and native controls and scrollbars are dark too */
+@custom-variant dark (&:where(:root, :root *));
+
+/* The site's base, from docs/style-guide.md: one narrow reading column, 18px text on a
+   29px line, two weights for text and a rounded bold for titles, a felt-tip heading with a
+   hairline after it for each section, rows that fill on hover, and short, quiet motion. The last design (v2) is on the v2-styled-snapshot branch. */
+
+/* Allo, by Josh Puckett (SIL Open Font License, public/fonts/allo/OFL.txt): its static
+   Text-size fonts, in the two weights the site uses */
+@font-face {
+  font-family: 'Allo';
+  src: url('/fonts/allo/Allo-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Allo';
+  src: url('/fonts/allo/Allo-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* The titles' Allo: bold and fully rounded, one instance cut from its variable font
+   (wght 700, ROND 100, opsz 24), Latin only */
+@font-face {
+  font-family: 'Allo Round';
+  src: url('/fonts/allo/Allo-RoundBold.woff') format('woff');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ===== Theme ===== */
 @theme inline {
-  /* Colors - Base */
-  --color-background: #000000;
-  --color-card: #0a0a0a;
-  --color-card-hover: #111111;
-  --color-border: #262626;
-  --color-border-hover: #333333;
+  /* Fonts: Allo to read (above), with tabular figures for numbers and dates. Barlow
+     Condensed (condensed capitals, rarely) and the two handwritings are loaded in
+     BaseHead.astro. Code alone is in a monospace: the system's own, so no font is
+     downloaded for it */
+  --font-sans: 'Allo', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+  /* Titles: my name on the homepage, and a page's name */
+  --font-title: 'Allo Round', 'Allo', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-condensed: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  /* The felt-tip the crates' names are written in, also for the section headings */
+  --font-marker: 'Permanent Marker', cursive;
+  /* The crates' thinner handwriting, for their notes */
+  --font-hand: 'Reenie Beanie', cursive;
 
-  /* Colors - Accent */
-  --color-accent: oklch(0.670 0.185 55.0);
-  --color-accent-hover: oklch(0.73 0.185 55.0);
+  /* Columns: text in the reading column; a grid of pictures may widen to the wide one */
+  --container-reading: 644px;
+  --container-wide: 64rem;
 
-  /* Colors - Palette (for special UI elements) */
+  /* Colours: dark, no accent. Body text is muted; what you act on or scan for (names,
+     titles, links) is the foreground. The surfaces are the sky (GrainSky's --sky, on the
+     root, so they follow the theme a visitor picks) lifted a step with white, or sunk a
+     step for the icon tiles; a page without the sky (v1) falls back to the near black */
+  --color-background: #0f0f0f;
+  --color-card: color-mix(in oklab, var(--sky, #0f0f0f), white 6%);
+  --color-popover: color-mix(in oklab, var(--sky, #0f0f0f), white 9%);
+  --color-plot: color-mix(in oklab, var(--sky, #0f0f0f), black 35%);
+  --color-foreground: #ededed;
+  --color-muted-foreground: #bfbfbf;
+  --color-control: rgb(255 255 255 / 0.11);
+  --color-control-foreground: #cccccc;
+  --color-separator: rgb(255 255 255 / 0.08);
+  --color-ring: #ffffff;
+
+  --radius-card: 24px;
+
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-reveal: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-morph: cubic-bezier(0.075, 0.82, 0.165, 1);
+
+  /* The last design's names, still read by the components that keep their own styles
+     (the crates, the mockups and posters, the pinboard, the sandbox demos, the cover
+     flow, v1, the share image), pointed at the new palette where one fits */
+  --color-card-hover: color-mix(in oklab, var(--sky, #0f0f0f), white 11%);
+  --color-border: rgb(255 255 255 / 0.08);
+  --color-border-hover: rgb(255 255 255 / 0.14);
+  --color-accent: var(--hue-text);
+  --color-accent-hover: var(--hue-hover);
   --color-cream: #F8EDD9;
+  --color-text-primary: #ededed;
+  --color-text-secondary: #bfbfbf;
+  --color-text-tertiary: #a6a6a6;
+  --color-text-muted: #8c8c8c;
 
-  /* Colors - Text */
-  --color-text-primary: #F8EDD9;
-  --color-text-secondary: #c9c0b0;
-  --color-text-muted: #8a8279;
-
-  /* Fonts */
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
-
-  /* Shadows */
   --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.3), 0 1px 2px -1px rgba(0, 0, 0, 0.3);
   --shadow-elevated: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
   --shadow-overlay: 0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
-/* ===== Base Styles ===== */
+/* ===== Tokens the kept components read ===== */
+/* Section inks: [data-hue] sets --hue on a subtree (the pinboard's stickers, the sandbox) */
+:root {
+  color-scheme: dark;
+  --hue-orange: #f26a1b;
+  --hue-red: #e2332a;
+  --hue-green: #86d63e;
+  --hue-cobalt: #2453d6;
+  --hue-aluminium: #b8bcbe;
+  --hue-yellow: #f5c42c;
+
+  --ink-black: #151515;
+  --ink-cream: #eee8da;
+
+  --hue: var(--hue-orange);
+  --on-hue: var(--ink-black);
+  --hue-text: oklch(from var(--hue) max(l, 0.72) c h);
+  --hue-hover: oklch(from var(--hue-text) calc(l + 0.06) c h);
+  --hover: var(--color-foreground);
+
+  --duration-fast: 0.15s;
+  --duration-base: 0.2s;
+  --duration-card: 0.28s;
+  --duration-enter: 0.4s;
+  --duration-deal: 0.7s;
+
+  --ease-smooth: cubic-bezier(0.45, 0, 0.55, 1);
+  --ease-card: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
+  --ease-accelerate: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Inner edges, for depth without drop shadows */
+  --edge-raised: 0 1px 3px #0000000a, inset 0 1px 0 #ffffff0a, inset 0 0 0 1px #0000000f, inset 0 -1px 0 #0000000f,
+    inset 0 0 0 1px var(--color-separator);
+}
+
+[data-hue='orange'] { --hue: var(--hue-orange); --on-hue: var(--ink-black); }
+[data-hue='red'] { --hue: var(--hue-red); --on-hue: var(--ink-cream); }
+[data-hue='green'] { --hue: var(--hue-green); --on-hue: var(--ink-black); }
+[data-hue='cobalt'] { --hue: var(--hue-cobalt); --on-hue: var(--ink-cream); }
+[data-hue='aluminium'] { --hue: var(--hue-aluminium); --on-hue: var(--ink-black); }
+[data-hue='yellow'] { --hue: var(--hue-yellow); --on-hue: var(--ink-black); }
+
+[data-hue] {
+  --hue-text: oklch(from var(--hue) max(l, 0.72) c h);
+  --hue-hover: oklch(from var(--hue-text) calc(l + 0.06) c h);
+  --color-accent: var(--hue-text);
+  --color-accent-hover: var(--hue-hover);
+}
+
+/* ===== Base ===== */
 @layer base {
-  @font-face {
-    font-family: 'Inter';
-    font-style: normal;
-    font-weight: 100 900;
-    font-display: swap;
-    src: url('https://fonts.gstatic.com/s/inter/v13/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuLyfAZ9hjp-Ek-_EeA.woff2') format('woff2');
-  }
-
-  @font-face {
-    font-family: 'JetBrains Mono';
-    font-style: normal;
-    font-weight: 100 800;
-    font-display: swap;
-    src: url('https://fonts.gstatic.com/s/jetbrainsmono/v18/tDbY2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKxjPVmUsaaDhw.woff2') format('woff2');
-  }
-
   html {
-    scroll-behavior: smooth;
+    /* Anchors land with room above them */
+    scroll-padding-top: 24px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
 
   body {
-    background-color: var(--color-background);
-    color: var(--color-text-primary);
+    min-height: 100dvh;
     font-family: var(--font-sans);
+    font-size: 18px;
+    line-height: 29px;
+    font-weight: 400;
+    /* Allo's single-storey a */
+    font-feature-settings: 'ss01';
+    color: var(--color-foreground);
+    background: var(--color-background);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
   ::selection {
-    color: var(--color-text-primary);
-    background-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
+    background: rgb(255 255 255 / 0.2);
   }
 
-  ::-webkit-scrollbar {
-    width: 0.5rem;
-  }
-
-  ::-webkit-scrollbar-track {
-    background-color: var(--color-background);
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background-color: var(--color-border);
-    border-radius: 9999px;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background-color: var(--color-border-hover);
+  a {
+    -webkit-tap-highlight-color: transparent;
   }
 
   :focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-accent);
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -98,15 +196,488 @@
       transition-duration: 0.01ms !important;
     }
   }
-  .maplibregl-popup-content {
-    @apply bg-transparent! shadow-none! p-0! rounded-none!;
+}
+
+/* ===== Blocks (docs/style-guide.md, section 4) ===== */
+@layer components {
+  /* The reading column, and the wide one for a grid of pictures. 20px each side on a phone */
+  .column {
+    width: calc(100% - 40px);
+    max-width: var(--container-reading);
+    margin-inline: auto;
   }
-  .maplibregl-popup-tip {
-    @apply hidden!;
+
+  .column--wide {
+    max-width: var(--container-wide);
+  }
+
+  /* A page: its sections down a grid, 72px apart (80px from 641px) */
+  .page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 72px;
+    padding-top: 80px;
+  }
+
+  @media (width >= 641px) {
+    .page {
+      gap: 80px;
+      padding-top: 96px;
+    }
+  }
+
+  /* Section heading, then a hairline across the rest of the row: the only separator */
+  /* Written in the crates' felt-tip (it has one weight) */
+  .heading-rule {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-family: var(--font-marker);
+    font-size: 22px;
+    line-height: 1.25;
+    font-weight: 400;
+    /* A shade under the text's white, between it and the muted grey */
+    color: #d4d4d4;
+  }
+
+  /* Links in text: weight and a soft underline, never a colour */
+  .text-link {
+    border-radius: 4px;
+    font-weight: 500;
+    color: var(--color-foreground);
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: color-mix(in oklab, var(--color-muted-foreground) 50%, transparent);
+    text-underline-offset: 3px;
+    transition: text-decoration-color 150ms var(--ease-out);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .text-link {
+      transition-duration: 200ms;
+      transition-timing-function: ease;
+    }
+  }
+
+  .text-link:hover {
+    text-decoration-color: var(--color-muted-foreground);
+  }
+
+  /* The arrow at a link's end: small, faint and raised (as a superscript sits), clearer and
+     nudged the way it points on hover */
+  .text-link__arrow {
+    display: inline-block;
+    margin-inline-start: 2px;
+    font-size: 0.75em;
+    line-height: 1;
+    vertical-align: 0.4em;
+    font-weight: 400;
+    color: var(--color-muted-foreground);
+    opacity: 0.5;
+    transition:
+      translate 150ms var(--ease-out),
+      opacity 150ms var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .text-link:hover .text-link__arrow {
+      translate: 2px 0;
+      opacity: 1;
+    }
+
+    .text-link:hover .text-link__arrow--out {
+      translate: 1px -1px;
+    }
+  }
+
+  /* An email link's copy icon, as faint as an arrow; a green check once it's copied */
+  .text-link__copy {
+    display: inline-grid;
+    width: 0.75em;
+    height: 0.75em;
+    margin-inline-start: 4px;
+    vertical-align: -0.02em;
+  }
+
+  .text-link__copy svg {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition:
+      opacity 150ms var(--ease-out),
+      scale 150ms var(--ease-out);
+  }
+
+  .text-link__copy-icon {
+    color: var(--color-muted-foreground);
+    opacity: 0.5;
+  }
+
+  .text-link__copied-icon {
+    color: #4ade80;
+    opacity: 0;
+    scale: 0.6;
+  }
+
+  @media (hover: hover) {
+    .text-link:hover .text-link__copy-icon {
+      opacity: 1;
+    }
+  }
+
+  .text-link.is-copied .text-link__copy-icon {
+    opacity: 0;
+    scale: 0.6;
+  }
+
+  .text-link.is-copied .text-link__copied-icon {
+    opacity: 1;
+    scale: 1;
+  }
+
+  /* With a logo in front: the logo and the name never wrap apart */
+  .text-link--brand {
+    white-space: nowrap;
+  }
+
+  /* Where a page lets one break between words, the logo keeps to the first word and the
+     end mark to the last (Link.astro) */
+  .text-link__hold {
+    white-space: nowrap;
+  }
+
+  /* A brand's logo in front of its name (BrandLogo.astro), a little under cap height */
+  .brand-logo {
+    display: inline-block;
+    width: 0.875em;
+    height: 0.875em;
+    margin-inline-end: 4px;
+    vertical-align: -0.1em;
+  }
+
+  /* A picture logo in the text's colour (mono), as near as a picture allows */
+  .brand-logo--mono {
+    filter: grayscale(1) brightness(1.6);
+  }
+
+  .brand-logo--image {
+    border-radius: 3px;
+    object-fit: cover;
+  }
+
+  /* A picture tile: rounded, on the card colour, its name rising into the corner on hover */
+  .tile {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    background: var(--color-card);
+    transform: translateZ(0);
+    transition: scale 150ms ease-out;
+  }
+
+  .tile:active {
+    scale: 0.985;
+  }
+
+  .tile__pill {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    z-index: 2;
+    display: flex;
+    height: 24px;
+    align-items: center;
+    padding-inline: 10px;
+    border-radius: 12px;
+    background: var(--color-popover);
+    box-shadow: var(--edge-raised);
+    color: var(--color-control-foreground);
+    font-size: 12px;
+    line-height: 1;
+    pointer-events: none;
+    opacity: 0;
+    translate: 0 4px;
+    transition:
+      opacity 200ms ease-out,
+      translate 200ms ease-out;
+  }
+
+  .tile:hover .tile__pill,
+  .tile:has(:focus-visible) .tile__pill {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  /* A touch screen can't hover, so there the name always shows */
+  @media (hover: none) {
+    .tile__pill {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  .muted {
+    color: var(--color-muted-foreground);
+  }
+
+  /* ================= Section pages (everything but the homepage) ================= */
+
+  /* The top bar: a breadcrumb, a quiet 64px line at the top of the reading column */
+  .topbar {
+    display: flex;
+    height: 64px;
+    align-items: center;
+  }
+
+  .crumbs {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 20px;
+    /* Dimmed, as the homepage's line under the weather: white faded into the page, the page
+       it's on a little brighter, the links bright under the pointer */
+    color: color-mix(in oklab, #fff 46%, var(--color-background));
+  }
+
+  .crumbs a {
+    border-radius: 4px;
+    white-space: nowrap;
+    transition: color 150ms var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .crumbs a:hover {
+      color: color-mix(in oklab, #fff 85%, var(--color-background));
+    }
+  }
+
+  /* Home: my photo, a rounded square with a faint edge so it holds against the page */
+  .crumbs__home {
+    display: block;
+    flex: none;
+    border-radius: 6px;
+  }
+
+  .crumbs__home img {
+    display: block;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    object-fit: cover;
+    object-position: 50% 30%;
+    outline: 1px solid oklch(1 0 0 / 0.1);
+    outline-offset: -1px;
+    transition: scale 150ms var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .crumbs__home:hover img {
+      scale: 1.06;
+    }
+  }
+
+  .crumbs__current {
+    overflow: hidden;
+    text-transform: capitalize;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: color-mix(in oklab, #fff 64%, var(--color-background));
+  }
+
+  /* A page under the top bar: closer to it than the homepage is to the top */
+  .page.sheet {
+    padding-top: 24px;
+  }
+
+  /* A section: its felt-tip heading, an optional line under it, then its content */
+  .sheet-section__head {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+
+  .sheet-section__aside {
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--color-muted-foreground);
+  }
+
+  /* A wide section (the sandbox's, a row of covers): its heading stays in the reading column */
+  .column--wide > .sheet-section__head {
+    width: 100%;
+    max-width: var(--container-reading);
+    margin-inline: auto;
+  }
+
+  .sheet-section__body > * + * {
+    margin-top: 16px;
+  }
+
+  /* A wide section's content is a size container, for what sizes itself to it (in cqi) */
+  .column--wide > .sheet-section__body {
+    container-type: inline-size;
+  }
+
+  /* ---------- Prose: an intro, an MDX page, a section's paragraphs ---------- */
+  .prose,
+  .sheet-section__body {
+    color: var(--color-muted-foreground);
+  }
+
+  .prose > * + * {
+    margin-top: 12px;
+  }
+
+  .prose strong {
+    font-weight: 500;
+    color: var(--color-foreground);
+  }
+
+  .prose h3 {
+    margin-top: 32px;
+    font-weight: 500;
+    color: var(--color-foreground);
+  }
+
+  .prose h3 + * {
+    margin-top: 2px;
+  }
+
+  /* ## headings in prose: a section break, as far apart as the page's sections */
+  .prose > .sheet-heading {
+    margin-top: 72px;
+    margin-bottom: 24px;
+  }
+
+  @media (width >= 641px) {
+    .prose > .sheet-heading {
+      margin-top: 80px;
+    }
+  }
+
+  .prose ul {
+    display: grid;
+    gap: 8px;
+  }
+
+  .prose code {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--color-control);
+    color: var(--color-control-foreground);
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+
+  /* A table in prose: the table rows' look, without the hover */
+  .prose table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .prose th {
+    padding-bottom: 8px;
+    font-size: 14px;
+    font-weight: 400;
+    text-align: start;
+  }
+
+  .prose td {
+    padding-block: 12px;
+  }
+
+  .prose td:first-child {
+    color: var(--color-foreground);
+  }
+
+  /* A brand named in prose (Brand.astro, rehype-brands): its logo in front, as .brand-logo */
+  .brand {
+    white-space: nowrap;
+  }
+
+  .brand__logo {
+    display: inline-block;
+    width: 0.875em;
+    height: 0.875em;
+    margin-inline-end: 4px;
+    vertical-align: -0.1em;
+  }
+
+  /* A small label beside an item ("goat"), as a badge */
+  .tag {
+    display: inline-flex;
+    height: 20px;
+    align-items: center;
+    padding-inline: 6px;
+    border-radius: 6px;
+    background: var(--color-control);
+    color: var(--color-control-foreground);
+    font-size: 12px;
+    line-height: 1;
+    vertical-align: middle;
   }
 }
 
-/* ===== Shared Animation Keyframes ===== */
+/* ===== Motion ===== */
+@media (prefers-reduced-motion: no-preference) {
+  /* Pieces of text, one after another: give each --reveal-index (0, 1, 2…) */
+  .reveal {
+    animation: text-reveal 280ms var(--ease-reveal) calc(var(--reveal-index, 0) * 40ms) backwards;
+  }
+
+  /* Pictures come out of a blur, on the first load only (not after a client-side
+     navigation: BaseLayout marks those with .is-navigating) */
+  :root:not(.is-navigating) .preview-enter {
+    animation: preview-enter 500ms ease-out backwards;
+  }
+}
+
+@keyframes text-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes preview-enter {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+
+/* Page changes: the old page leaves in 150ms, the new one arrives in 200ms after 100ms.
+   (The crates set their own, in CrateSticker.astro) */
+::view-transition-old(root) {
+  animation-duration: 150ms;
+}
+
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-delay: 100ms;
+}
+
+/* A project's photo, growing from its card's square tile into the square in its page's
+   panel, and back. Both ends are the same photo, square, so it only grows and moves */
+::view-transition-group(*.work) {
+  animation-duration: 400ms;
+  animation-timing-function: var(--ease-reveal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*.work) {
+    animation: none;
+  }
+}
+
+/* ===== Keyframes the archived v1 components use ===== */
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
@@ -118,49 +689,122 @@
   }
 }
 
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translateY(28px) rotate(var(--deal-tilt, 0deg)) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes letterBounce {
+  0% { opacity: 0; transform: translateY(0.35em) scale(0.9); }
+  55% { opacity: 1; transform: translateY(-0.08em) scale(1.02); }
+  100% { opacity: 1; transform: none; }
+}
+
 @keyframes subtlePulse {
   0%, 100% { opacity: 0.75; transform: scale(1); }
   50% { opacity: 0.4; transform: scale(1.6); }
 }
 
-/* ===== Prose/Typography Styles ===== */
-.prose {
-  --tw-prose-body: var(--color-text-secondary);
-  --tw-prose-headings: var(--color-text-primary);
-  --tw-prose-lead: var(--color-text-secondary);
-  --tw-prose-links: var(--color-accent);
-  --tw-prose-bold: var(--color-text-primary);
-  --tw-prose-counters: var(--color-text-muted);
-  --tw-prose-bullets: var(--color-text-muted);
-  --tw-prose-hr: var(--color-border);
-  --tw-prose-quotes: var(--color-text-primary);
-  --tw-prose-quote-borders: var(--color-accent);
-  --tw-prose-captions: var(--color-text-muted);
-  --tw-prose-code: var(--color-text-primary);
-  --tw-prose-pre-code: var(--color-text-secondary);
-  --tw-prose-pre-bg: #141414;
-  --tw-prose-th-borders: var(--color-border);
-  --tw-prose-td-borders: var(--color-border);
+/* ===== Grain buttons =====
+   The site's buttons: pills filled with the sky theme's band colour faded almost into the sky
+   (GrainSky's --sky and --sky-ink; a plain dark fill where there's no sky) under the clouds'
+   own grain (their light and dark specks, public/images/sky/grain.png, twice over for a print
+   as dense as the clouds'). No border. Hover shifts the grain a step or two and leaves it
+   there; press sinks the button a little. .grain-button--icon is the round one for an icon. */
+.grain-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  min-height: 2.75em;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0 1.25em;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--sky-ink, #6aaec4) 14%, var(--sky, #0b0a1c));
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.25;
+  color: #f6ecdf;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: scale 150ms var(--ease-out);
 }
 
-.prose a {
-  text-decoration: none;
-  border-bottom: 1px solid var(--color-accent);
-  transition: border-color 0.2s ease;
+.grain-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    url('/images/sky/grain.png') 0 0 / 240px 240px,
+    url('/images/sky/grain.png') 120px 80px / 240px 240px;
+  transition: background-position 200ms steps(2, end);
 }
 
-.prose a:hover {
-  border-color: var(--color-accent-hover);
+.grain-button svg {
+  flex: none;
 }
 
-.prose code {
-  background-color: var(--color-border);
-  padding: 0.25rem 0.375rem;
-  border-radius: 0.25rem;
-  font-weight: 400;
+.grain-button--icon {
+  width: 2.75em;
+  padding: 0;
 }
 
-.prose code::before,
-.prose code::after {
-  content: "";
+@media (hover: hover) {
+  .grain-button:hover::before {
+    background-position: 6px 4px, 114px 84px;
+  }
+}
+
+.grain-button:active {
+  scale: 0.97;
+}
+
+.grain-button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grain-button::before {
+    transition: none;
+  }
+}
+
+/* The sky's hidden panels (the themes, Now): a card of liquid glass (GlassCard, from
+   components/liquid-glass) that frosts and bends the sky behind it. The popover itself is
+   only its place, with no surface of its own */
+.sky-pop {
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: var(--color-foreground);
+}
+
+.sky-pop__glass {
+  position: relative;
+  isolation: isolate;
+  border-radius: 20px;
+  color: var(--color-foreground);
+}
+
+/* Not a scroll box: the glass's canvas reaches a little past the card's edges (room for its
+   light), and a scroll box counts that as content to scroll to. Only a window too short for the
+   panel scrolls it */
+@media (height < 440px) {
+  .sky-pop__glass {
+    max-height: calc(100dvh - 88px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
 }

@@ -1,0 +1,74 @@
+---
+/**
+ * The page for an address with nothing at it (GitHub Pages serves it as 404.html): the sky
+ * as on every page, a big 404 written by hand in the middle of it, and the way home.
+ */
+import BaseLayout from '@layouts/BaseLayout.astro';
+import ContentContainer from '@components/ContentContainer.astro';
+import Sheet from '@components/sheet/Sheet.astro';
+---
+
+<BaseLayout title="Page not found" description="There is nothing at this address on Diogo Palhais's site.">
+  <Sheet>
+    <ContentContainer>
+      <div class="lost">
+        <!-- Written by hand, each figure a little off the line (read as the page's name) -->
+        <h1 class="lost__code">
+          <span class="sr-only">Page not found</span>
+          <span aria-hidden="true"><span>4</span><span>0</span><span>4</span></span>
+        </h1>
+        <a class="grain-button grain-button--cta" href="/">Go home</a>
+      </div>
+    </ContentContainer>
+  </Sheet>
+</BaseLayout>
+
+<style>
+  /* In the middle of the screen, across and down, whatever room the page keeps around its
+     content (held to the screen, so the page doesn't scroll and the clouds stay in view) */
+  .lost {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 32px;
+    padding: 72px 20px 96px;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .lost > * {
+    pointer-events: auto;
+  }
+
+  .lost__code {
+    margin: 0;
+    font-family: var(--font-hand);
+    font-size: clamp(200px, 48vw, 460px);
+    font-weight: 400;
+    line-height: 0.75;
+    letter-spacing: 0.02em;
+    color: var(--color-foreground);
+    rotate: -3deg;
+  }
+
+  .lost__code [aria-hidden] {
+    display: inline-flex;
+  }
+
+  .lost__code [aria-hidden] span:nth-child(1) {
+    translate: 0 0.03em;
+    rotate: -4deg;
+  }
+
+  .lost__code [aria-hidden] span:nth-child(2) {
+    translate: 0 -0.05em;
+    rotate: 3deg;
+  }
+
+  .lost__code [aria-hidden] span:nth-child(3) {
+    translate: 0 0.04em;
+    rotate: 6deg;
+  }
+</style>

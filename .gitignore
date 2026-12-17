@@ -29,4 +29,10 @@ pnpm-debug.log*
 # Cloudflare Wrangler
 .wrangler/
 
+# Claude Code's local settings
+.claude/settings.local.json
 
+# Agent skills: installed for this machine, not part of the site
+.agents/
+.claude/skills/
+skills-lock.json

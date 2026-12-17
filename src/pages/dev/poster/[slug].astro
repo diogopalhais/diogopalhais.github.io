@@ -1,0 +1,121 @@
+---
+/**
+ * Dev only: a project's poster at full size (1080×1350), for scripts/render-posters.mjs
+ * to save. Settings come from data/posters.ts; try changes from the URL first, e.g.
+ *
+ *   /dev/poster/seen?bg=%23101010&title=Seen&tagline=Every%20film%20remembered
+ *
+ * Accepts bg, ink, title, eyebrow, tagline, device (iphone | macbook | both), phone or
+ * laptop (a file in src/assets/posters), look (flat | tilted | studio), frame, angle,
+ * and text=off.
+ */
+import ProjectPoster from '@components/poster/ProjectPoster.jsx';
+import { posters, type PosterConfig } from '@/data/posters';
+import { posterScreen, posterScreenFiles } from '@lib/poster-screens';
+
+export function getStaticPaths() {
+  return import.meta.env.DEV ? posters.map((poster) => ({ params: { slug: poster.slug }, props: { poster } })) : [];
+}
+
+const { poster } = Astro.props as { poster: PosterConfig };
+// Full-size screens: this page is for saving the poster at 2x
+const [phone, laptop] = await Promise.all([posterScreen(poster.phone), posterScreen(poster.laptop)]);
+// Every screenshot, so the page's script can swap them in from the URL
+const screens = Object.fromEntries(await Promise.all(posterScreenFiles().map(async (file) => [file, await posterScreen(file)])));
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>poster · {poster.slug}</title>
+    <!-- The poster's fonts: Allo, self-hosted (as in global.css, which this page doesn't load) -->
+    <style>
+      @font-face {
+        font-family: 'Allo';
+        src: url('/fonts/allo/Allo-Regular.woff2') format('woff2');
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: 'Allo';
+        src: url('/fonts/allo/Allo-Medium.woff2') format('woff2');
+        font-weight: 500;
+      }
+      @font-face {
+        font-family: 'Allo Round';
+        src: url('/fonts/allo/Allo-RoundBold.woff') format('woff');
+        font-weight: 700;
+      }
+      html,
+      body {
+        margin: 0;
+        background: #222;
+      }
+    </style>
+  </head>
+  <body>
+    <ProjectPoster poster={poster} phone={phone} laptop={laptop} allLooks />
+
+    <!-- The page is static, so URL overrides are applied here, in the browser -->
+    <script is:inline define:vars={{ screens }}>
+      const q = new URLSearchParams(location.search);
+      const poster = document.querySelector('[data-poster]');
+      const part = (name) => poster.querySelector(`[data-part="${name}"]`);
+      // The words can be in two places (the headline and the studio's label)
+      const parts = (name) => poster.querySelectorAll(`[data-part="${name}"]`);
+
+      // In the studio the background is the wall's colour, which the room and shadows use
+      if (q.has('bg')) {
+        if (poster.classList.contains('poster--studio')) poster.style.setProperty('--wall', q.get('bg'));
+        else part('bg').style.background = q.get('bg');
+      }
+      if (q.has('frame')) poster.style.setProperty('--frame', q.get('frame'));
+      if (q.has('angle')) poster.style.setProperty('--angle', `${q.get('angle')}deg`);
+      if (q.has('look')) {
+        poster.classList.remove('poster--flat', 'poster--tilted', 'poster--studio');
+        // The studio is the tilted phone, in a room
+        if (q.get('look') === 'studio') poster.classList.add('poster--tilted');
+        poster.classList.add(`poster--${q.get('look')}`);
+      }
+      if (q.get('text') === 'off') part('text').hidden = true;
+      if (q.has('ink')) poster.style.setProperty('--ink', q.get('ink'));
+      for (const name of ['title', 'eyebrow', 'tagline']) {
+        if (!q.has(name)) continue;
+        for (const el of parts(name)) {
+          el.textContent = q.get(name);
+          el.hidden = !q.get(name);
+        }
+      }
+      // Same as posterTitleSize in data/posters.ts
+      if (q.has('title')) {
+        const size = Math.round(Math.max(64, Math.min(132, (132 * 9) / Math.max(q.get('title').length, 1))));
+        part('title').style.fontSize = `calc(${size} * var(--u))`;
+      }
+      // The studio label's name fits its column by its number of letters
+      if (q.has('title')) poster.querySelector('.label')?.style.setProperty('--letters', Math.max(q.get('title').length, 1));
+
+      // Screens: a new file for either device, then which devices show
+      for (const name of ['phone', 'laptop']) {
+        const src = q.has(name) && screens[q.get(name)];
+        if (!src) continue;
+        let img = part(name).querySelector('img');
+        if (!img) {
+          img = document.createElement('img');
+          img.alt = '';
+          part(name).querySelector('[class$="__screen"]').prepend(img);
+        }
+        img.src = src;
+      }
+      const device = q.get('device');
+      if (device) {
+        const has = (name) => Boolean(part(name).querySelector('img'));
+        const phone = device !== 'macbook' && has('phone');
+        const laptop = device !== 'iphone' && has('laptop');
+        part('phone').hidden = !phone;
+        part('laptop').hidden = !laptop;
+        poster.classList.remove('poster--iphone', 'poster--macbook', 'poster--both');
+        poster.classList.add(`poster--${phone && laptop ? 'both' : laptop ? 'macbook' : 'iphone'}`);
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,148 @@
+---
+/**
+ * The work crate's page: where I work now (Applied Blockchain: what I do there, and its
+ * projects, which are confidential: named, not shown), then the projects, as picture tiles:
+ * everything with a poster (data/projects.ts), newest first, each opening its page
+ * (/work/<slug>/). /projects/ redirects here (astro.config.mjs).
+ */
+import BaseLayout from '@layouts/BaseLayout.astro';
+import ContentContainer from '@components/ContentContainer.astro';
+import ContentHeader from '@components/ContentHeader.astro';
+import Sheet from '@components/sheet/Sheet.astro';
+import SheetSection from '@components/sheet/SheetSection.astro';
+import WorkCard from '@components/home/WorkCard.astro';
+import { companies, projects, TAGS } from '@/data/projects';
+
+// Where I work now
+const now = companies.find((company) => company.slug === 'applied-blockchain');
+if (!now) throw new Error('work: no company called "applied-blockchain"');
+
+// Every project with a poster, but these
+const leftOut = ['matchfind'];
+const slugs = projects.filter((project) => project.poster && !leftOut.includes(project.slug)).map((project) => project.slug);
+
+// When I started building for the web (my first project in data/projects.ts)
+const SINCE = 2015;
+
+const host = (url: string) => new URL(url).hostname.replace(/^www\./, '');
+---
+
+<BaseLayout
+  title="work"
+  description="What Diogo Palhais builds: web3 products at Applied Blockchain, and the projects he has shipped since 2015."
+>
+  <Sheet>
+    <ContentContainer>
+      <ContentHeader title="work" />
+    </ContentContainer>
+
+    <!-- Where I work now -->
+    <SheetSection title={now.name} id={now.slug}>
+      <p slot="aside">{now.years}</p>
+      <div class="now">
+        <p class="now__role">
+          {now.role}
+          {
+            now.url && (
+              <>
+                {' · '}
+                <a class="text-link" href={now.url} target="_blank" rel="noopener noreferrer">
+                  {host(now.url)}
+                  <span class="text-link__arrow text-link__arrow--out" aria-hidden="true">↗</span>
+                </a>
+              </>
+            )
+          }
+        </p>
+        <p>{now.about}</p>
+
+        {
+          now.named && (
+            <div class="named">
+              {now.named.map((group) => (
+                <div class="named__group">
+                  <h3>{group.label}</h3>
+                  <ul class="named__items">
+                    {group.items.map((item) => (
+                      <li>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              <p class="named__note">
+                <span class="tag" title={TAGS.confidential}>confidential</span> {TAGS.confidential}
+              </p>
+            </div>
+          )
+        }
+      </div>
+    </SheetSection>
+
+    <!-- The projects -->
+    <SheetSection title="Projects" id="projects" spread>
+      <p slot="aside">{SINCE} – now</p>
+      <ul class="projects-grid" aria-label="Projects">
+        {slugs.map((slug, i) => <li><WorkCard slug={slug} number={i + 1} bare /></li>)}
+      </ul>
+    </SheetSection>
+  </Sheet>
+</BaseLayout>
+
+<style>
+  .now {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .now__role {
+    color: var(--color-muted-foreground);
+  }
+
+  /* The confidential projects: named in small groups, not shown */
+  .named {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 8px;
+  }
+
+  .named__group h3 {
+    margin-bottom: 6px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--color-muted-foreground);
+  }
+
+  .named__items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+  }
+
+  .named__note {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--color-muted-foreground);
+  }
+
+  /* Picture tiles: 1, 2 or 3 columns, 12px apart */
+  .projects-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  @media (width >= 640px) {
+    .projects-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (width >= 1024px) {
+    .projects-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

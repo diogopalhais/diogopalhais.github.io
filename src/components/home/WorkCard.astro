@@ -1,0 +1,295 @@
+---
+/**
+ * One project as a card: its picture (a photograph from scripts/photograph when it has
+ * one, otherwise the project's poster, drawn live by ProjectPoster, or a photo of a real
+ * device with its screenshot on the screen, PhotoMockup), then its
+ * name, what it does and its facts (year, client or type, status, link). The poster's
+ * layers follow the cursor over the card. Set as a picture tile (docs/style-guide.md): the
+ * picture on the card colour, rounded, its name rising into the corner on hover, then the
+ * name, the description and the facts under it. A project with a photograph has a page of
+ * its own (/work/<slug>/): the tile opens it, and the photo grows into the page's panel.
+ * The tile's ground is a grid of dots (DotPattern), showing round the photo's device.
+ */
+import ProjectPoster from '@components/poster/ProjectPoster.jsx';
+import PhotoMockup from '@components/mockup/PhotoMockup.astro';
+import { posters } from '@/data/posters';
+import { projects, projectStatus, TAGS } from '@/data/projects';
+import { posterScreen } from '@lib/poster-screens';
+import { Picture } from 'astro:assets';
+import { PHOTOGRAPHS, workPageHref, workTransitionName } from '@/data/photographs';
+import DotPattern from '@components/DotPattern.astro';
+
+interface Props {
+  /** The project's slug in data/projects.ts (it needs a poster in data/posters.ts) */
+  slug: string;
+  /** Tags in place of the facts (the year, where, sunset); each explained on hover when
+   *  data/projects.ts has a line for it */
+  tags?: string[];
+  /** The name's heading level: 3 on the homepage, 4 under a company on /work */
+  level?: 3 | 4;
+  /** The picture alone, with no name, description or facts under it (the homepage: the
+   *  name shows in the tile's pill, the rest on the project's page) */
+  bare?: boolean;
+  /** Its place in the row it's shown in. Not shown in this design; kept for callers */
+  number?: number;
+  class?: string;
+}
+
+const { slug, tags, level = 3, bare = false, class: className } = Astro.props;
+
+const Name = `h${level}` as 'h3' | 'h4';
+const project = projects.find((p) => p.slug === slug);
+const saved = project?.poster ? posters.find((p) => p.slug === project.poster) : undefined;
+if (!project || !saved) throw new Error(`WorkCard: no project with a poster called "${slug}"`);
+
+// The poster without its room (the card's glass is its ground; the wall colour here only
+// sets the device's highlights), its own words left off (they're printed on the glass
+// below); the saved one in data/posters.ts keeps its colours
+const poster = {
+  ...saved,
+  background: 'oklch(0.9 0.006 80)',
+  ink: '#141414',
+  frame: '#c3c6cb',
+  shadeTurn: 0,
+  text: false,
+};
+
+// Screens sized for the card: up to ~26rem wide, the phone's screen about a third of it,
+// enlarged by the tilt, so generous for high-density screens
+const photograph = PHOTOGRAPHS[project.slug];
+const [phone, laptop] = await Promise.all([posterScreen(saved.phone, 720), posterScreen(saved.laptop, 1200)]);
+
+// An experiment: the project is shown in a photo of a real device, its screenshot put on
+// the photo's screen (PhotoMockup), rather than in the drawn poster: a phone-only project
+// in the iPhone's lying on a cabinet, a laptop one in the MacBook's, or for these in the
+// monitor's (a Windows app's window on a Windows desktop, a site in a browser on a macOS one)
+const ON_OTHER: Record<string, 'monitor'> = { convencionados: 'monitor', wseduca: 'monitor', easy2rec: 'monitor' };
+const photo =
+  saved.device === 'iphone' && phone
+    ? { device: 'iphone-dark' as const, screen: phone }
+    : saved.device === 'macbook' && laptop
+      ? { device: ON_OTHER[project.slug] ?? ('macbook' as const), screen: laptop }
+      : undefined;
+
+// On a desktop's screen, the app or the site is shown open on its desktop: a Windows app's
+// window on Windows, a site in a browser on macOS
+const desktop = saved.os === 'windows' ? ('windows' as const) : photo?.device === 'monitor' ? ('macos' as const) : undefined;
+
+// The plate's fields: the year, the client (or my role, for my own), and whether it still
+// runs; or the tags given in their place. Each explained on hover when TAGS has a line for it
+const fields: { key: string; value: string }[] = tags
+  ? tags.map((value) => ({ key: 'Tag', value }))
+  : [
+      { key: 'Year', value: project.year },
+      project.company ? { key: 'Company', value: project.company } : project.role ? { key: 'Type', value: project.role } : undefined,
+      { key: 'Status', value: projectStatus(project) },
+    ].filter((field): field is { key: string; value: string } => Boolean(field));
+const host = project.url && new URL(project.url).hostname.replace(/^www\./, '');
+// Where the tile goes: the project's page when it has one, else the project itself
+const page = workPageHref(project.slug);
+---
+
+<article class:list={['work-card', className]} data-work-card>
+  <!-- The picture, as a tile: the whole tile opens the project; its name rises into the
+       corner on hover -->
+  <div class="tile work-card__tile">
+    <DotPattern glow fade />
+    <div
+      class:list={['work-card__picture preview-enter', photograph ? 'work-card__picture--photograph' : photo ? `work-card__picture--${photo.device}` : 'poster-fit']}
+      aria-hidden="true"
+      transition:name={photograph ? workTransitionName(project.slug) : undefined}
+    >
+      {
+        photograph ? (
+          <Picture
+            src={photograph.image}
+            alt=""
+            widths={[400, 600, 800, 1200]}
+            sizes="(width >= 1024px) 333px, (width >= 640px) calc(50vw - 26px), calc(100vw - 40px)"
+            formats={['avif', 'webp']}
+            loading="lazy"
+            decoding="async"
+            style={`object-position: ${photograph.focus}`}
+          />
+        ) : photo ? (
+          <PhotoMockup device={photo.device} screen={photo.screen} os={desktop} site={saved.site} width={760} />
+        ) : (
+          <ProjectPoster poster={poster} phone={phone} laptop={laptop} />
+        )
+      }
+    </div>
+    {
+      page ? (
+        <a class="work-card__open" href={page} aria-label={`${project.name}: details`} />
+      ) : (
+        project.url && <a class="work-card__open" href={project.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${project.name}`} />
+      )
+    }
+    <span class="tile__pill" aria-hidden="true">{project.name}</span>
+  </div>
+
+  <!-- Its name and what it does, then its facts on one quiet line (none when bare) -->
+  {
+    !bare && (
+      <div class="work-card__caption">
+        <Name class="work-card__name">{project.name}</Name>
+        {project.description && <p class="work-card__about">{project.description}</p>}
+        <dl class="work-card__facts">
+          {fields.map((field) => (
+            <div title={TAGS[field.value]}>
+              <dt class="sr-only">{field.key}</dt>
+              <dd>{field.value}</dd>
+            </div>
+          ))}
+          {
+            project.url && (
+              <div>
+                <dt class="sr-only">Link</dt>
+                <dd>
+                  <a class="text-link work-card__link" href={project.url} target="_blank" rel="noopener noreferrer">{host}<span class="text-link__arrow text-link__arrow--out" aria-hidden="true">↗</span></a>
+                </dd>
+              </div>
+            )
+          }
+        </dl>
+      </div>
+    )
+  }
+</article>
+
+<style>
+  .work-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* A square tile, the photographs' own shape (they're shot 1:1) */
+  /* The card's dark grey at half strength, so the sky shows through it */
+  .work-card__tile {
+    aspect-ratio: 1 / 1;
+    background: color-mix(in srgb, var(--color-card) 50%, transparent);
+  }
+
+  /* Its photo grows into the project's page (global.css: the .work view transition); the
+     dots under it stay with the card */
+  .work-card__picture--photograph {
+    view-transition-class: work;
+  }
+
+  .work-card__picture {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* The drawn poster is 4:5, taller than the tile: fitted by its width and centred, so the
+     tile trims a tenth off its top and bottom */
+  .work-card__picture.poster-fit {
+    inset: auto 0;
+    top: 50%;
+    translate: 0 -50%;
+  }
+
+  /* A photo of a device is wider than the tile: drawn larger and centred, so the tile
+     crops it to the device (grid centring lets it overflow both sides evenly) */
+  .work-card__picture:not(.poster-fit) {
+    display: grid;
+    place-items: center;
+  }
+
+  /* A photograph fills the tile, cropped round its focus */
+  .work-card__picture--photograph :global(picture),
+  .work-card__picture--photograph :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .work-card__picture :global(.mockup) {
+    width: 160%;
+  }
+
+  .work-card__picture--iphone :global(.mockup) {
+    width: 150%;
+  }
+
+  .work-card__picture--iphone-dark :global(.mockup) {
+    width: 190%;
+  }
+
+  .work-card__picture--monitor :global(.mockup) {
+    width: 130%;
+  }
+
+  .work-card__open {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    outline: none;
+  }
+
+  .work-card__open:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--color-ring);
+  }
+
+  .work-card__caption {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .work-card__name {
+    font-weight: 500;
+    line-height: 22px;
+  }
+
+  .work-card__about {
+    line-height: 22px;
+    color: var(--color-muted-foreground);
+  }
+
+  /* Year · client or type · status · link */
+  .work-card__facts {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--color-muted-foreground);
+  }
+
+  .work-card__facts > div {
+    display: flex;
+    gap: 8px;
+  }
+
+  .work-card__facts > div + div::before {
+    content: '·';
+  }
+
+  .work-card__link {
+    font-weight: 400;
+    color: inherit;
+  }
+</style>
+
+<script>
+  import { attachPosterTilt } from '@lib/poster-tilt';
+
+  // The poster's layers follow the cursor over the whole card
+  function initWorkCards() {
+    document.querySelectorAll<HTMLElement>('[data-work-card]:not([data-bound])').forEach((card) => {
+      const poster = card.querySelector<HTMLElement>('.poster');
+      if (!poster) return;
+      card.dataset.bound = 'true';
+      attachPosterTilt(card, poster);
+    });
+  }
+
+  initWorkCards();
+  document.addEventListener('astro:page-load', initWorkCards);
+</script>

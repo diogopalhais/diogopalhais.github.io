@@ -1,0 +1,109 @@
+---
+/**
+ * Dev-only previews of components on their own, to look at while they're worked on.
+ * getStaticPaths returns nothing in production builds, so none of these ship.
+ *
+ * /dev/preview/film-strip: FilmStrip, with stand-in photos
+ * /dev/preview/grain-sky: GrainSky, filling the window, with words in its middle
+ */
+import FilmStrip from '@components/FilmStrip.astro';
+import GrainSky from '@components/GrainSky.astro';
+
+export function getStaticPaths() {
+  return import.meta.env.DEV ? [{ params: { component: 'film-strip' } }, { params: { component: 'grain-sky' } }] : [];
+}
+
+// Stand-in photos (Lorem Picsum, fixed by their seed), some marked as a china marker would
+const marks: Record<
+  number,
+  { pick?: boolean; reject?: boolean; note?: string }
+> = {
+  1: { pick: true, note: 'this one' },
+  3: { reject: true },
+  5: { pick: true },
+  8: { note: 'crop tighter' },
+  10: { pick: true, note: 'print 8x10' },
+  13: { reject: true },
+};
+const sample = Array.from({ length: 20 }, (_, i) => ({
+  src: `https://picsum.photos/seed/sheet-${i + 4}/1500/1000`,
+  alt: `Stand-in photo ${i + 1}`,
+  place: i % 3 === 0 ? 'Porto' : 'Lisbon',
+  date: `May ${2024 - (i % 2)}`,
+  ...marks[i],
+}));
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{Astro.params.component}</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Reenie+Beanie&family=Permanent+Marker&display=swap"
+    />
+    <style>
+      body {
+        margin: 0;
+        background: #141414;
+      }
+
+      /* The width of the site's sheet */
+      main {
+        max-width: 960px;
+        margin: 40px auto;
+        padding: 0 16px;
+        font:
+          13px system-ui,
+          sans-serif;
+        color: #888;
+      }
+
+      p {
+        margin: 32px 0 8px;
+      }
+
+      :global(.sky-demo) {
+        height: 100svh;
+        text-align: center;
+      }
+
+      .sky-demo__kicker {
+        margin: 0;
+        font: 400 14px/1.4 'Allo', system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.04em;
+        opacity: 0.7;
+      }
+
+      .sky-demo__title {
+        margin: 8px 0 0;
+        font: 400 clamp(40px, 7vw, 88px) / 1 'Permanent Marker', cursive;
+      }
+    </style>
+  </head>
+  <body>
+    {
+      Astro.params.component === 'grain-sky' ? (
+        <GrainSky class="sky-demo">
+          <p class="sky-demo__kicker">After hours</p>
+          <h1 class="sky-demo__title">Diogo Palhais</h1>
+        </GrainSky>
+      ) : (
+    <main>
+      <p>20 photos</p>
+      <FilmStrip photos={sample} />
+      <p>5 photos, black and white</p>
+      <FilmStrip
+        photos={sample.slice(5, 10)}
+        stock="ILFORD HP5 PLUS"
+        mono
+        seed={3}
+      />
+    </main>
+      )
+    }
+  </body>
+</html>

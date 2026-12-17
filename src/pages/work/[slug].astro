@@ -1,0 +1,701 @@
+---
+/**
+ * One project's page, opened from its tile on the work page, in the site's layout (the top
+ * bar's breadcrumb: home, work, this project; the sky): the project's photograph
+ * under its name (on a sticker, what it is on the sticker's note), in a large panel (it grows
+ * there from the tile, the two sharing a view-transition name; with more media
+ * (data/photographs.ts, MEDIA) the panel is the first cell of a framed grid of them, laid out
+ * by how many there are), then what it does, its facts as small tags, and on the right its
+ * link and the previous and next projects, as grain buttons. In the wide column.
+ */
+import BaseLayout from '@layouts/BaseLayout.astro';
+import { Picture } from 'astro:assets';
+import CrateSticker from '@components/sandbox/CrateSticker.astro';
+import { projectStatus, type Project } from '@/data/projects';
+import { MEDIA, PHOTOGRAPHS, workPages, workPageHref, workTransitionName } from '@/data/photographs';
+import { brandForUrl, logoFor } from '@/data/brands';
+import DotPattern from '@components/DotPattern.astro';
+import Sheet from '@components/sheet/Sheet.astro';
+
+export function getStaticPaths() {
+  return workPages.map((project, i) => ({
+    params: { slug: project.slug },
+    props: {
+      project,
+      // Previous and next go round: after the last comes the first
+      previous: workPages[(i - 1 + workPages.length) % workPages.length],
+      next: workPages[(i + 1) % workPages.length],
+    },
+  }));
+}
+
+interface Props {
+  project: Project;
+  previous: Project;
+  next: Project;
+}
+
+const { project, previous, next } = Astro.props;
+const photograph = PHOTOGRAPHS[project.slug];
+// Its other pictures and videos, after the photograph (none: the photograph alone)
+const media = MEDIA[project.slug] ?? [];
+const count = media.length + 1;
+const host = project.url && new URL(project.url).hostname.replace(/^www\./, '');
+// A link to GitHub carries its logo before the address, in the button's own grey
+const github = project.url && brandForUrl(project.url) === 'github' ? logoFor('github') : undefined;
+
+const PLATFORMS = { web: 'Web', mobile: 'Mobile', windows: 'Windows' } as const;
+const status = projectStatus(project);
+// Its facts, each a label and a tag: what it is, for whom (or my part in it), when, where
+// it runs, and whether it still does
+const facts = [
+  project.company ? { label: 'Company', value: project.company } : project.role ? { label: 'Role', value: project.role } : undefined,
+  project.year ? { label: 'Year', value: project.year } : undefined,
+  project.platform ? { label: 'Platform', value: PLATFORMS[project.platform] } : undefined,
+  { label: 'Status', value: status[0].toUpperCase() + status.slice(1) },
+].filter((fact): fact is { label: string; value: string } => Boolean(fact));
+
+// Its sticker: the name, and what it is as the note; stuck on a little crooked, each project its own way
+const sticker = { id: `project-${project.slug}`, label: project.name, description: project.type, tilt: (project.slug.length % 5) - 2 };
+---
+
+<BaseLayout title={project.name} description={project.description ?? project.type} parent={{ href: '/work/', label: 'Work' }} wide>
+  <Sheet>
+  <article class="project column column--wide">
+    <!-- Its name on a sticker, as the sections' pages are titled; what it is on the sticker's
+         note. The heading itself is for screen readers -->
+    <header class="project__top">
+      <h1 class="sr-only">{project.name}</h1>
+      <span class="project__sticker reveal" aria-hidden="true">
+        <CrateSticker crate={sticker} />
+      </span>
+    </header>
+
+    <!-- The photograph, whole and square, in the middle of a panel of the card colour with
+         its grid of dots; the square is what grows here from the card. With more media, the
+         panel is the first cell of a frame of them -->
+    <div class:list={['project__frame', media.length > 0 && 'project__frame--grid']} data-media-frame={media.length > 0 ? '' : undefined}>
+    {
+      media.length > 0 && (
+        <div class="project__bar">
+          <button type="button" class="grain-button grain-button--icon project__back" data-media-back aria-label="Back to all pictures" tabindex="-1">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path d="M13 8H4M7.5 4.5 4 8l3.5 3.5" />
+            </svg>
+          </button>
+          {/* Where you are, for screen readers only */}
+          <p class="sr-only" aria-live="polite" data-media-counter />
+        </div>
+      )
+    }
+    <div class:list={['project__media', media.length > 0 && 'project__media--grid']} data-count={count} data-media-grid>
+    <div class="project__stage" data-media-cell>
+      <DotPattern glow fade />
+      <div class="project__photo" transition:name={workTransitionName(project.slug)}>
+      <Picture
+        src={photograph.image}
+        alt={`${project.name}, ${project.description ?? project.type}`}
+        widths={[600, 900, 1200, 1600, 2000]}
+        sizes="(width >= 1024px) 680px, 100vw"
+        formats={['avif', 'webp']}
+        loading="eager"
+        fetchpriority="high"
+        decoding="async"
+        style={`object-position: ${photograph.focus}`}
+      />
+      </div>
+      {media.length > 0 && <button type="button" class="project__open" data-media-open aria-label={`Open picture 1 of ${count}: ${project.name}`} />}
+    </div>
+    {
+      media.map((item, i) => (
+        <div class="project__cell" data-media-cell>
+          {item.kind === 'image' ? (
+            <Picture
+              src={item.image}
+              alt={item.alt}
+              widths={[400, 800, 1200, 1600]}
+              sizes="(width >= 1024px) 1000px, 100vw"
+              formats={['avif', 'webp']}
+              loading="lazy"
+              decoding="async"
+              class={item.fit === 'contain' ? 'project__contain' : undefined}
+              style={[item.focus && `object-position: ${item.focus}`, item.pad && `padding: ${item.pad}`].filter(Boolean).join('; ') || undefined}
+            />
+          ) : (
+            <video
+              class:list={['project__video', item.background && 'project__video--whole']}
+              style={item.background ? `background: ${item.background}` : undefined}
+              src={item.src}
+              poster={item.poster?.src}
+              aria-label={item.alt}
+              muted
+              loop
+              playsinline
+              autoplay
+              preload="metadata"
+            />
+          )}
+          <button type="button" class="project__open" data-media-open aria-label={`Open ${item.kind === 'video' ? 'video' : 'picture'} ${i + 2} of ${count}: ${item.alt}`} />
+        </div>
+      ))
+    }
+    </div>
+    </div>
+
+    <!-- What it does and its facts; on the right its link and the next ones -->
+    <div class="project__head">
+      <div class="project__title">
+        {project.description && <p class="reveal" style="--reveal-index: 1">{project.description}</p>}
+        {
+          project.story && (
+            <div class="project__story reveal" style="--reveal-index: 2">
+              {project.story.map((paragraph) => (
+                <p>{paragraph}</p>
+              ))}
+            </div>
+          )
+        }
+        <dl class="reveal" style={`--reveal-index: ${project.story ? 3 : 2}`}>
+          {
+            facts.map((fact) => (
+              <div>
+                <dt>{fact.label}</dt>
+                <dd>{fact.value}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+
+      <div class="project__actions">
+        {
+          project.url && (
+            <a class="grain-button project__button" href={project.url} target="_blank" rel="noopener noreferrer">
+              {
+                github?.kind === 'svg' && (
+                  <svg class="project__logo" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                    <path d={github.path} />
+                  </svg>
+                )
+              }
+              {host}
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <path d="M7 17 17 7M7 7h10v10" />
+              </svg>
+            </a>
+          )
+        }
+        <nav class="project__pager" aria-label="Other projects">
+          <a class="grain-button grain-button--icon" href={workPageHref(previous.slug)} aria-label={`Previous: ${previous.name}`} title={previous.name}>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </a>
+          <a class="grain-button grain-button--icon" href={workPageHref(next.slug)} aria-label={`Next: ${next.name}`} title={next.name}>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </a>
+        </nav>
+      </div>
+    </div>
+  </article>
+  </Sheet>
+</BaseLayout>
+
+<style>
+  .project {
+    padding-bottom: 48px;
+  }
+
+  /* ---------- The stage: the photograph in a large panel, the card colour round it ---------- */
+  .project__stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    container-type: size;
+    height: clamp(25rem, 54svh, 30rem);
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    /* The card's dark grey at half strength, as the tile it grows from (WorkCard) */
+    background: color-mix(in srgb, var(--color-card) 50%, transparent);
+  }
+
+  @media (width >= 640px) {
+    .project__stage {
+      height: clamp(27.5rem, 64svh, 42.5rem);
+    }
+  }
+
+  /* The photo: the largest square the panel holds */
+  .project__photo {
+    position: relative; /* over the dots */
+    view-transition-class: work; /* it grows here from the card (global.css) */
+    width: min(100cqw, 100cqh);
+    aspect-ratio: 1;
+  }
+
+  .project__photo :global(picture),
+  .project__photo :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  /* ---------- More media: a frame of rounded cells, the photograph's panel the first. Laid
+     out by how many there are: two side by side; three with the first large on the left;
+     four two by two; five with the first across two columns; six or more three across. On a
+     phone, the first across the top and the rest two by two under it ---------- */
+  /* The frame round the grid: it clips the grid as it zooms into a cell */
+  .project__frame--grid {
+    position: relative;
+    overflow: hidden;
+    border-radius: calc(var(--radius-card) + 8px);
+    background: color-mix(in srgb, var(--color-card) 50%, transparent);
+  }
+
+  .project__media--grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px;
+    transform-origin: 0 0;
+    transition: transform 520ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  /* ---------- Open: a strip slides in along the top with the back button and where you
+     are; the grid zooms so the open cell fills the frame, its neighbours at the edges ---------- */
+  /* Just the back button, floating at the top left, in when a picture opens */
+  .project__bar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 3;
+    font-size: 14px;
+    opacity: 0;
+    translate: 0 -6px;
+    pointer-events: none;
+    transition:
+      opacity 260ms var(--ease-out),
+      translate 420ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .project__frame[data-open] .project__bar {
+    opacity: 1;
+    translate: 0 0;
+    pointer-events: auto;
+  }
+
+  .project__back svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Each cell opens with a click: a cover over it, lighter under the pointer */
+  .project__stage:has(.project__open),
+  .project__cell {
+    position: relative;
+  }
+
+  .project__open {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 200ms var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (hover: hover) {
+    .project__open:hover {
+      background: rgb(255 255 255 / 0.05);
+    }
+  }
+
+  .project__open:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: -2px;
+  }
+
+  /* Open: a click off the photo, inside the frame, goes back; one on a neighbour moves to it.
+     Each is a click, so each shows the hand */
+  .project__frame[data-open] {
+    cursor: pointer;
+  }
+
+  .project__frame[data-open] [data-current] .project__open {
+    cursor: default;
+    background: transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .project__media--grid,
+    .project__media--grid .project__stage,
+    .project__bar {
+      transition: none;
+    }
+  }
+
+  .project__media--grid .project__stage {
+    grid-column: 1 / -1;
+    height: auto;
+    aspect-ratio: 1;
+    /* Opened, it's trimmed to a rounded square round its photo (the script sets the inset),
+       as the other cells are when open */
+    clip-path: inset(0 round var(--radius-card));
+    transition: clip-path 520ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .project__cell {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    background: color-mix(in srgb, var(--color-card) 50%, transparent);
+  }
+
+  .project__cell :global(picture),
+  .project__cell :global(img),
+  .project__video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* A logo or an icon shows whole, with room round it, on the cell's colour */
+  .project__cell :global(img.project__contain) {
+    object-fit: contain;
+    padding: 18%;
+  }
+
+  /* A video on a flat colour shows whole, the colour (its style) filling the rest */
+  .project__video--whole {
+    object-fit: contain;
+  }
+
+  /* On a phone the cells under the photograph go two by two: one left alone at the end
+     takes the whole width (not half of it, beside a gap). The photograph's panel is the
+     first child, so a lone last cell is an even one */
+  @media (width < 640px) {
+    .project__media--grid .project__cell:last-child:nth-child(even) {
+      grid-column: 1 / -1;
+      aspect-ratio: 4 / 3;
+    }
+  }
+
+  @media (width >= 640px) {
+    .project__media--grid {
+      height: clamp(27.5rem, 64svh, 42.5rem);
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+    }
+
+    .project__media--grid .project__stage,
+    .project__cell {
+      height: 100%;
+      aspect-ratio: auto;
+    }
+
+    .project__media--grid .project__stage {
+      grid-column: auto;
+    }
+
+    /* Two side by side */
+    .project__media--grid[data-count='2'] {
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    /* Three: the first large on the left, two stacked on the right */
+    .project__media--grid[data-count='3'] {
+      grid-template-columns: 3fr 2fr;
+    }
+
+    .project__media--grid[data-count='3'] .project__stage {
+      grid-row: span 2;
+    }
+
+    /* Five: the first across two of three columns, then three under it */
+    .project__media--grid[data-count='5'] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .project__media--grid[data-count='5'] .project__stage {
+      grid-column: span 2;
+    }
+
+    /* Six or more: three across, as many rows as it takes */
+    .project__media--grid:is([data-count='6'], [data-count='7'], [data-count='8'], [data-count='9']) {
+      height: auto;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: none;
+      grid-auto-rows: clamp(13rem, 30svh, 20rem);
+    }
+
+    /* No empty slot at the end, and every cell after the photograph the same size: with
+       seven, the photograph's panel takes the whole first row, the six under it two rows of
+       three; with eight, it takes two columns, so they fill three full rows */
+    .project__media--grid[data-count='7'] .project__stage {
+      grid-column: 1 / -1;
+    }
+
+    /* (its photograph is square, as tall as its row: that row is taller than the rest) */
+    .project__media--grid[data-count='7'] {
+      grid-template-rows: clamp(20rem, 48svh, 32rem);
+    }
+
+    .project__media--grid[data-count='8'] .project__stage {
+      grid-column: span 2;
+    }
+  }
+
+  /* ---------- The head: the title on the left, the actions on the right ---------- */
+  .project__head {
+    display: grid;
+    gap: 20px 16px;
+    margin-top: 24px;
+    padding-inline: 4px;
+  }
+
+  @media (width >= 640px) {
+    .project__head {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+    }
+  }
+
+  .project__title {
+    display: grid;
+    gap: 16px;
+  }
+
+  /* ---------- The top: its name, over the photograph ---------- */
+  .project__top {
+    margin-bottom: 20px;
+    padding-inline: 4px;
+  }
+
+  /* The sticker: as big as a section's, hanging a little off the edge as one slapped on */
+  .project__sticker {
+    display: block;
+    justify-self: start;
+    margin-inline-start: -4px;
+    font-size: clamp(1.2rem, 0.95rem + 1.1vw, 1.6rem);
+  }
+
+  .project__title p {
+    max-width: var(--container-reading);
+    font-size: 18px;
+    line-height: 29px;
+    color: var(--color-muted-foreground);
+    text-wrap: pretty;
+  }
+
+  /* More about it: paragraphs at reading width, in the description's colour */
+  .project__story {
+    display: grid;
+    gap: 12px;
+  }
+
+  /* The facts: a row of quiet columns, each a small muted label over its value */
+  .project__title dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 32px;
+  }
+
+  .project__title dl div {
+    display: grid;
+    gap: 2px;
+  }
+
+  .project__title dt {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--color-muted-foreground);
+  }
+
+  .project__title dd {
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-foreground);
+  }
+
+  /* ---------- The actions: the link, then previous and next in one control ---------- */
+  .project__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* On a phone they come first, to the right, over the title */
+  @media (width < 640px) {
+    .project__actions {
+      order: -1;
+      justify-self: end;
+    }
+  }
+
+  /* The link and the pager are grain buttons (global.css), at the small text size */
+  .project__actions {
+    font-size: 14px;
+  }
+
+  .project__pager {
+    display: flex;
+    gap: 6px;
+  }
+
+  .project svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* A brand's logo is a filled shape, not a line */
+  .project .project__logo {
+    fill: currentColor;
+    stroke: none;
+  }
+</style>
+
+<script>
+  // Videos play on their own, muted and looping, except for visitors who ask for less
+  // motion: theirs stay on their first frame, with controls to play them
+  function quietVideos() {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.querySelectorAll<HTMLVideoElement>('.project__video').forEach((video) => {
+      video.autoplay = false;
+      video.pause();
+      video.controls = true;
+    });
+  }
+
+  quietVideos();
+  document.addEventListener('astro:page-load', quietVideos);
+
+  // ---------- The media frame: a click on a cell zooms the grid into it (its neighbours
+  // peeking at the frame's edges), a back button at the top left. The
+  // arrow keys or a click on a neighbour move along; Escape or back zooms out, focus back on
+  // the cell it opened from ----------
+  const BAR = 60;
+
+  function initMediaFrame() {
+    const frame = document.querySelector<HTMLElement>('[data-media-frame]:not([data-bound])');
+    if (!frame) return;
+    frame.dataset.bound = 'true';
+    const grid = frame.querySelector<HTMLElement>('[data-media-grid]')!;
+    const cells = [...frame.querySelectorAll<HTMLElement>('[data-media-cell]')];
+    const back = frame.querySelector<HTMLButtonElement>('[data-media-back]')!;
+    const counter = frame.querySelector<HTMLElement>('[data-media-counter]')!;
+    let current = -1;
+    let openedFrom = -1;
+
+    // What a cell shows, in the grid's own pixels (unzoomed): the photograph's square in the
+    // first cell (a small square in a wide panel), the whole cell in the others
+    const shown = (cell: HTMLElement) => {
+      const photo = cell.querySelector<HTMLElement>('.project__photo');
+      const box = { left: cell.offsetLeft, top: cell.offsetTop, width: cell.offsetWidth, height: cell.offsetHeight };
+      if (!photo) return box;
+      return { left: box.left + photo.offsetLeft, top: box.top + photo.offsetTop, width: photo.offsetWidth, height: photo.offsetHeight };
+    };
+
+    // Zoom so what the cell shows fills the frame below the back button (leaving room at the
+    // sides for its neighbours to peek), centred
+    const place = () => {
+      if (current < 0) {
+        grid.style.transform = '';
+        return;
+      }
+      const box = shown(cells[current]);
+      const width = grid.clientWidth;
+      const height = grid.clientHeight;
+      const room = width < 640 ? 0.86 : 0.64;
+      // Never smaller than it is (a cell already as wide as the frame, on a phone, stays)
+      const scale = Math.max(1, Math.min((width * room) / box.width, ((height - BAR) * 0.9) / box.height));
+      const x = width / 2 - scale * (box.left + box.width / 2);
+      const y = BAR + (height - BAR) / 2 - scale * (box.top + box.height / 2);
+      grid.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    };
+
+    // The first cell, opened, trimmed to a rounded square round its photo (the rest of its
+    // wide panel hidden), so it stands with room round it as the others do
+    const trim = () =>
+      cells.forEach((cell, i) => {
+        const photo = cell.querySelector<HTMLElement>('.project__photo');
+        if (!photo) return;
+        if (i !== current) {
+          cell.style.clipPath = '';
+          return;
+        }
+        const left = photo.offsetLeft;
+        const top = photo.offsetTop;
+        const right = cell.offsetWidth - left - photo.offsetWidth;
+        const bottom = cell.offsetHeight - top - photo.offsetHeight;
+        cell.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px round var(--radius-card))`;
+      });
+
+    const show = (index: number) => {
+      current = (index + cells.length) % cells.length;
+      cells.forEach((cell, i) => cell.toggleAttribute('data-current', i === current));
+      trim();
+      frame.setAttribute('data-open', '');
+      back.tabIndex = 0;
+      counter.textContent = `Picture ${current + 1} of ${cells.length}`;
+      place();
+    };
+
+    const close = () => {
+      if (current < 0) return;
+      current = -1;
+      cells.forEach((cell) => cell.removeAttribute('data-current'));
+      trim();
+      frame.removeAttribute('data-open');
+      back.tabIndex = -1;
+      counter.textContent = '';
+      place();
+      cells[openedFrom]?.querySelector<HTMLElement>('[data-media-open]')?.focus({ preventScroll: true });
+    };
+
+    cells.forEach((cell, i) =>
+      cell.querySelector('[data-media-open]')?.addEventListener('click', () => {
+        if (current < 0) {
+          openedFrom = i;
+          show(i);
+          back.focus({ preventScroll: true });
+        } else if (i !== current) show(i);
+      })
+    );
+    back.addEventListener('click', close);
+    // A click inside the frame but off the pictures (the sides, the gaps, the strip) goes back
+    frame.addEventListener('click', (event) => {
+      if (current >= 0 && !(event.target as Element).closest('[data-media-cell], [data-media-back]')) close();
+    });
+    // Page-wide while open, so the keys work wherever focus went (a click on a neighbour)
+    document.addEventListener('keydown', (event) => {
+      if (current < 0 || !frame.isConnected) return;
+      if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable]')) return;
+      if (event.key === 'Escape') close();
+      else if (event.key === 'ArrowRight') show(current + 1);
+      else if (event.key === 'ArrowLeft') show(current - 1);
+      else return;
+      event.preventDefault();
+    });
+    addEventListener('resize', () => {
+      trim();
+      place();
+    });
+  }
+
+  initMediaFrame();
+  document.addEventListener('astro:page-load', initMediaFrame);
+</script>

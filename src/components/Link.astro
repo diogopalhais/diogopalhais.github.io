@@ -1,27 +1,55 @@
 ---
-export interface Props {
+/**
+ * Every text link on the site: weight and a soft underline (.text-link in global.css),
+ * with the brand's logo in front when it has one, kept on the same line as the name.
+ * Where a page lets such a link break between words (white-space: normal), the logo still
+ * stays with the first word and the end mark with the last (.text-link__hold).
+ * It ends with an arrow: ↗ when it leaves the site, → when it stays (or none, with
+ * arrow={false}). An email link is its own case: a copy icon instead of the arrow, and a
+ * click copies the address (CopyToast says it worked) rather than opening a mail app. Leaving the site opens a new tab. `mono` sets the logo in the text's
+ * colour.
+ *
+ *   <Link href="/colophon/">Colophon</Link>
+ *   <Link href="https://www.appliedblockchain.com/" brand="appliedblockchain">Applied Blockchain</Link>
+ *   <Link href="/v1/" tone="quiet">v1</Link>       (tone is kept for the next design)
+ *
+ * brand puts that brand's logo in front of the name (data/brands). An "icon" slot replaces
+ * the arrow. MDX content renders its links through this too (pages pass it as `a`), with
+ * the logo picked by rehype-brands as data-brand.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { logoFor } from '@/data/brands';
+import BrandLogo from './BrandLogo.astro';
+import LinkEnd from './LinkEnd.astro';
+
+interface Props extends HTMLAttributes<'a'> {
   href: string;
-  variant?: 'default' | 'underline';
-  external?: boolean;
-  class?: string;
+  /** Key in BRANDS: its logo goes in front of the text */
+  brand?: string;
+  'data-brand'?: string;
+  /** The arrow at the end (on by default) */
+  arrow?: boolean;
+  /** The logo in the text's colour, not the brand's */
+  mono?: boolean;
+  /** 'quiet' takes the surrounding colour, for links in a muted line */
+  tone?: 'bright' | 'quiet';
 }
 
-const { href, variant = 'default', external = false, class: className = '' } = Astro.props;
-
-const externalProps = external ? { target: '_blank', rel: 'noopener noreferrer' } : {};
-
-const baseClasses = 'text-accent transition-colors duration-200 hover:text-accent-hover';
-const underlineClasses = 'border-b border-accent/50 hover:border-accent-hover';
+const { href, brand, 'data-brand': dataBrand, arrow = true, mono = false, tone = 'bright', class: className, ...rest } = Astro.props;
+const leaves = /^(https?:)?\/\//.test(href);
+const mail = href.startsWith('mailto:');
+// An email link copies its address (CopyToast does the copying and says so)
+const copy = mail ? { 'data-copy': href.slice('mailto:'.length).split('?')[0], 'data-copied': 'Email copied', title: 'Copy email address' } : {};
+const logo = logoFor(brand ?? dataBrand ?? '');
+// Rendered, not just declared: a slot inside a false condition still counts as present
+const icon = Astro.slots.has('icon') ? (await Astro.slots.render('icon')).trim() : '';
+// A logo link's name, as words, when it's plain text: the logo is held to the first word
+// and the end mark to the last, as a line may break before either (both are boxes)
+// (none when the link has no text, as a logo alone: then its logo and arrow, as they are)
+const name = logo && Astro.slots.has('default') ? ((await Astro.slots.render('default')) ?? '').trim() : '';
+const words = name && !name.includes('<') ? name.split(/\s+/) : null;
+const middle = words && words.length > 2 ? `${words.slice(1, -1).join(' ')} ` : '';
+const end = { icon, mail, arrow, leaves };
 ---
 
-<a
-  href={href}
-  class:list={[
-    baseClasses,
-    variant === 'underline' && underlineClasses,
-    className,
-  ]}
-  {...externalProps}
->
-  <slot />
-</a>
+<a href={href} class:list={['text-link', { 'text-link--brand': logo }, className]} target={leaves ? '_blank' : undefined} rel={leaves ? 'noopener noreferrer' : undefined} {...copy} {...rest}>{words ? (words.length > 1 ? <><span class="text-link__hold"><BrandLogo logo={logo!} mono={mono} />{'\u2060'}<Fragment set:html={words[0]} /></span> <Fragment set:html={middle} /><span class="text-link__hold"><Fragment set:html={words.at(-1)} />{'\u2060'}<LinkEnd {...end} /></span></> : <span class="text-link__hold"><BrandLogo logo={logo!} mono={mono} />{'\u2060'}<Fragment set:html={words[0]} />{'\u2060'}<LinkEnd {...end} /></span>) : <>{logo && <BrandLogo logo={logo} mono={mono} />}{logo && '\u2060'}<slot />{'\u2060'}<LinkEnd {...end} /></>}</a>

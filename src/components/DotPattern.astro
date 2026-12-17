@@ -1,0 +1,143 @@
+---
+/**
+ * A grid of small dots filling its box, behind what's in it: Magic UI's Dot Pattern
+ * (magicui.design/docs/components/dot-pattern), without React or script. The box needs a
+ * position (relative or absolute), and whatever sits over the dots comes after it.
+ *
+ * With `glow` it is the docs' "With Glow Effect" example: each dot a soft radial glow, and
+ * dots brightening and growing (to 1.5×) here and there, on their own timing. Animating
+ * every dot cost the main thread most of its time (a style recalculation per dot per
+ * frame), so the glow is layered instead: the full grid, dim, then three layers that each
+ * hold a scattered third of the dots, bright and grown, fading in and out at their own
+ * pace. Each layer repeats over a different number of cells (7, 9 and 11), so together they
+ * never visibly repeat. Only the layers' opacity animates, which the compositor does
+ * without the main thread. With `fade` the grid fades from the middle out to the box's
+ * edges. Under reduced motion the glowing layers stay out.
+ */
+interface Props {
+  /** The grid's spacing, across and down, in px */
+  width?: number;
+  height?: number;
+  /** Where the grid starts */
+  x?: number;
+  y?: number;
+  /** Each dot's centre within its cell, and its radius */
+  cx?: number;
+  cy?: number;
+  cr?: number;
+  /** Dots glow and pulse */
+  glow?: boolean;
+  /** Fades from the middle out to nothing at the edges, sized to the box */
+  fade?: boolean;
+  class?: string;
+}
+
+const { width = 16, height = 16, x = 0, y = 0, cx = 1, cy = 1, cr = 1, glow = false, fade = false, class: className } = Astro.props;
+
+// Magic UI's neutral-400 at 80%
+const COLOUR = 'rgb(163 163 163)';
+const ALPHA = 0.8;
+
+/** A tile of `cols` × `rows` cells, with a dot in each of the given cells, as a CSS url() */
+function tile(cols: number, rows: number, cells: [number, number][], radius: number, soft: boolean) {
+  const gradient = soft
+    ? `<defs><radialGradient id="g"><stop offset="0" stop-color="${COLOUR}" stop-opacity="1"/><stop offset="1" stop-color="${COLOUR}" stop-opacity="0"/></radialGradient></defs>`
+    : '';
+  const fill = soft ? 'url(#g)' : COLOUR;
+  const dots = cells.map(([c, r]) => `<circle cx="${c * width + cx}" cy="${r * height + cy}" r="${radius}" fill="${fill}"/>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cols * width}" height="${rows * height}">${gradient}${dots}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+/** A repeatable pseudo-random stream, so every build scatters the dots the same way */
+function random(seed: number) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+
+// The full grid: one dot a cell (dim when the layers above glow)
+const grid = tile(1, 1, [[0, 0]], cr, glow);
+
+// The glowing layers: a third of the cells each, scattered, the dots at 1.5×; each with its
+// own size, pace and start
+const LAYERS = [
+  { cells: 7, duration: 4.2, delay: 0 },
+  { cells: 9, duration: 3.1, delay: -1.3 },
+  { cells: 11, duration: 5.3, delay: -2.6 },
+];
+const layers = glow
+  ? LAYERS.map(({ cells, duration, delay }, i) => {
+      const next = random(7 + i * 31);
+      const picked: [number, number][] = [];
+      for (let r = 0; r < cells; r++) for (let c = 0; c < cells; c++) if (next() < 1 / 3) picked.push([c, r]);
+      return { image: tile(cells, cells, picked, cr * 1.5, true), size: `${cells * width}px ${cells * height}px`, duration, delay };
+    })
+  : [];
+---
+
+<div
+  class:list={['dot-pattern', glow && 'dot-pattern--glow', fade && 'dot-pattern--fade', className]}
+  style={`--dot-alpha: ${ALPHA}; --dot-offset: ${x}px ${y}px`}
+  aria-hidden="true"
+>
+  <span class="dot-pattern__grid" style={`background-image: ${grid}; background-size: ${width}px ${height}px`}></span>
+  {
+    layers.map((layer) => (
+      <span
+        class="dot-pattern__glow"
+        style={`background-image: ${layer.image}; background-size: ${layer.size}; animation-duration: ${layer.duration}s; animation-delay: ${layer.delay}s`}
+      />
+    ))
+  }
+</div>
+
+<style is:global>
+  .dot-pattern {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .dot-pattern > span {
+    position: absolute;
+    inset: 0;
+    background-position: var(--dot-offset);
+    background-repeat: repeat;
+  }
+
+  .dot-pattern__grid {
+    opacity: var(--dot-alpha);
+  }
+
+  /* Glowing, the full grid rests dim (as Magic UI's dots do between pulses) */
+  .dot-pattern--glow .dot-pattern__grid {
+    opacity: calc(var(--dot-alpha) * 0.4);
+  }
+
+  /* Full in the middle, fading out to nothing at the box's edges, whatever its size and shape */
+  .dot-pattern--fade {
+    mask-image: radial-gradient(closest-side ellipse at center, white, transparent);
+  }
+
+  /* Each glowing layer fades in and out on its own (opacity only: the compositor's work) */
+  .dot-pattern__glow {
+    opacity: 0;
+    animation: dot-pattern-glow ease-in-out infinite alternate;
+    will-change: opacity;
+  }
+
+  @keyframes dot-pattern-glow {
+    to {
+      opacity: var(--dot-alpha);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dot-pattern__glow {
+      display: none;
+    }
+  }
+</style>
