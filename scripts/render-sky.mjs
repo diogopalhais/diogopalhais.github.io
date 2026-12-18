@@ -248,7 +248,8 @@ for (const theme of wanted) {
 }
 // The grain is the same for every theme
 if (wanted.includes('night')) {
-  await sharp(await grainTile(240)).toFile(`${OUT}grain.png`);
+  // Lossless WebP: the same pixels as a PNG, in about 60% of the bytes
+  await sharp(await grainTile(240)).webp({ lossless: true, effort: 6 }).toFile(`${OUT}grain.webp`);
   console.log('made the grain tile');
 }
 
