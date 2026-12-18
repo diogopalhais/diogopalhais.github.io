@@ -734,7 +734,7 @@
 /* ===== Grain buttons =====
    The site's buttons: pills filled with the sky theme's band colour faded almost into the sky
    (GrainSky's --sky and --sky-ink; a plain dark fill where there's no sky) under the clouds'
-   own grain (their light and dark specks, public/images/sky/grain.png, twice over for a print
+   own grain (their light and dark specks, public/images/sky/grain.webp, twice over for a print
    as dense as the clouds'). No border. Hover shifts the grain a step or two and leaves it
    there; press sinks the button a little. .grain-button--icon is the round one for an icon. */
 .grain-button {
@@ -765,8 +765,8 @@
   inset: 0;
   z-index: -1;
   background:
-    url('/images/sky/grain.png') 0 0 / 240px 240px,
-    url('/images/sky/grain.png') 120px 80px / 240px 240px;
+    url('/images/sky/grain.webp') 0 0 / 240px 240px,
+    url('/images/sky/grain.webp') 120px 80px / 240px 240px;
   transition: background-position 200ms steps(2, end);
 }
 

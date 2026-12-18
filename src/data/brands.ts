@@ -22,7 +22,7 @@ interface Brand {
 
 export const BRANDS: Record<string, Brand> = {
   // Work and study
-  appliedblockchain: { image: '/images/applied-blockchain-logo.jpg', sites: ['appliedblockchain.com'], names: ['applied blockchain'] },
+  appliedblockchain: { image: '/images/brands/applied-blockchain.webp', sites: ['appliedblockchain.com'], names: ['applied blockchain'] },
 
   // The stack
   astro: { icon: 'astro', sites: ['astro.build'], names: ['astro'] },
