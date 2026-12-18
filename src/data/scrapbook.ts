@@ -880,7 +880,7 @@ export const scrapbook: ScrapbookVolume = {
             // Aimé Leon Dore's name, brushed in navy
             sticker('aime-leon-dore', 'Aimé Leon Dore', { page: 'left', x: 37, y: 112.5, w: 49, tilt: 4 }),
 
-            { type: 'picture', id: 'oakley', src: '/images/oakley-sunglasses.webp', title: 'Oakley sunglasses', kind: 'cutout', page: 'right', x: 18, y: 9, w: 66, tilt: -3 },
+            { type: 'picture', id: 'oakley', src: '/images/oakley-sunglasses.webp', title: 'Oakley sunglasses', kind: 'cutout', page: 'right', x: 15.5, y: 10.5, w: 60, tilt: -3 },
             { type: 'picture', id: 'boston', src: '/images/birkenstock-boston.webp', title: 'Birkenstock Boston', kind: 'cutout', page: 'right', x: 6.5, y: 45, w: 44, tilt: 3, label: 'Birkenstock Boston', labelAt: 'left' },
             { type: 'picture', id: 'carhartt-detroit', src: 'src/assets/scrapbook/carhartt-detroit.webp', title: 'Carhartt WIP Detroit jacket', kind: 'cutout', page: 'right', x: 53, y: 37.5, w: 42.5, tilt: 5, label: 'Carhartt WIP Detroit' },
             // A sketch of the Salomon XT-6, on the box's black
@@ -960,6 +960,7 @@ export const scrapbook: ScrapbookVolume = {
       // (from the index page)
       sticker('smiley', 'A smile', { page: 'right', x: 77, y: 93.5, w: 15, tilt: -8 }),
       { type: 'picture', id: 'pasted-2026-12-17-6', src: 'src/assets/scrapbook/pasted-2026-12-17-6.webp', title: 'Pasted 2026 12 17 6', kind: 'cutout', page: 'right', x: 29, y: 109, w: 18, tilt: 9 },
+      { type: 'text', text: 'a constant WIP', color: '#d84f6f', page: 'right', x: 49.5, y: 133.5, w: 40, tilt: -2, size: 5.6 },
     ],
   },
 };
