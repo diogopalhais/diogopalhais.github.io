@@ -427,7 +427,11 @@
   font-family: var(--font-marker);
   font-size: calc(var(--pu) * var(--w) * 0.16);
   letter-spacing: 0.03em;
-  white-space: nowrap;
+  white-space: pre;
+}
+
+.sbi-note__text {
+  white-space: pre-line;
 }
 
 /* A sticky note, its corner lifting */
@@ -606,6 +610,8 @@
 
 .sbi-text__body {
   text-wrap: pretty;
+  /* A line break typed in the words is one on the page */
+  white-space: pre-line;
 }
 
 /* A highlight and what comes straight after it, never split across lines */
@@ -770,7 +776,7 @@
 /* Words that matter, marked under with a yellow highlighter */
 .sbi-mark {
   padding: 0 0.08em;
-  background: linear-gradient(transparent 58%, rgb(245 201 51 / 0.7) 58% 94%, transparent 94%);
+  background: linear-gradient(transparent 58%, color-mix(in srgb, var(--pen-highlight, rgb(245 201 51)) 70%, transparent) 58% 94%, transparent 94%);
   color: inherit;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
@@ -780,7 +786,7 @@
    straight, a little under the letters */
 .sbi-under {
   padding-bottom: 0.1em;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M1 5.5 C 18 3.8, 34 6.6, 52 5 S 84 3.6, 99 4.8' fill='none' stroke='%2324211d' stroke-width='1.5' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 100% / 100% 0.32em no-repeat;
+  background: var(--pen-under, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M1 5.5 C 18 3.8, 34 6.6, 52 5 S 84 3.6, 99 4.8' fill='none' stroke='%2324211d' stroke-width='1.5' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")) 0 100% / 100% 0.32em no-repeat;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
@@ -790,6 +796,127 @@
   font-weight: inherit;
   color: #14120f;
   -webkit-text-stroke: 0.045em currentColor;
+}
+
+/* (in the words' own ink, when they have one) */
+.sbi--text[data-inked] .sbi-bold,
+.sbi--label .sbi-bold {
+  color: inherit;
+}
+
+/* Words crossed out, in one quick stroke of the pen */
+.sbi-strike {
+  background: var(--pen-strike, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M1 6.2C22 3.6 40 7 60 4.6S88 5.8 99 3.8' fill='none' stroke='%2324211d' stroke-width='1.5' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")) 0 55% / 100% 0.4em no-repeat;
+  text-decoration: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Words ringed: one loop of the pen round them, its ends crossing */
+.sbi-ring {
+  display: inline-block;
+  margin: -0.12em 0;
+  padding: 0.12em 0.42em;
+  background: var(--pen-ring, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M58 3C28 0 3 7 3 20s25 18 50 17 45-7 44-19S70 2 40 5' fill='none' stroke='%2324211d' stroke-width='1.5' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")) 0 0 / 100% 100% no-repeat;
+}
+
+/* Words that are a link: underlined in blue pen, so they aren't taken for plain underlined ones */
+.sbi-words-link {
+  padding-bottom: 0.1em;
+  background: var(--pen-link, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M1 5.5C18 3.8 34 6.6 52 5S84 3.6 99 4.8' fill='none' stroke='%23185ba5' stroke-width='1.5' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")) 0 100% / 100% 0.32em no-repeat;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sbi-words-link:hover {
+    color: #185ba5;
+  }
+
+  .sbi--label .sbi-words-link:hover,
+  .sbi--text[data-inked] .sbi-words-link:hover {
+    color: color-mix(in oklab, currentColor 75%, #808080);
+  }
+}
+
+.sbi-words-link:focus-visible {
+  outline: 2px solid #1f1d1a;
+  outline-offset: 2px;
+  border-radius: calc(var(--pu) * 0.6);
+}
+
+/* ---------- how words are set ---------- */
+
+/* Another hand than the thing's usual one. Each font is drawn at its own scale, so a change
+   of font keeps the words about as big: the handwriting is small for its size */
+.sbi--text[data-font='marker'] .sbi-text__body {
+  font-family: var(--font-marker);
+  font-size: 0.68em;
+}
+
+.sbi--text[data-font='typed'] .sbi-text__body {
+  font-family: var(--font-mono);
+  font-size: 0.58em;
+}
+
+.sbi--text[data-font='print'] .sbi-text__body {
+  font-family: var(--font-sans);
+  font-size: 0.66em;
+}
+
+:is(.sbi-note__text, .sbi-note__list, .sbi-receipt__lines):is([data-font='marker'] *) {
+  font-family: var(--font-marker);
+  font-size: 0.68em;
+}
+
+:is(.sbi-note__text, .sbi-note__list, .sbi-receipt__lines):is([data-font='typed'] *) {
+  font-family: var(--font-mono);
+  font-size: 0.58em;
+}
+
+:is(.sbi-note__text, .sbi-note__list, .sbi-receipt__lines):is([data-font='print'] *) {
+  font-family: var(--font-sans);
+  font-size: 0.66em;
+}
+
+/* (a label's usual hand is the marker) */
+.sbi--label[data-font='hand'] {
+  font-family: var(--font-hand);
+}
+
+.sbi--label[data-font='typed'] {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+}
+
+.sbi--label[data-font='print'] {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+}
+
+/* Set by a machine, words sit straight on their line */
+:is([data-font='typed'], [data-font='print']) .hw {
+  rotate: none;
+  translate: none;
+}
+
+.sbi[data-align='center'] {
+  text-align: center;
+}
+
+.sbi[data-align='right'] {
+  text-align: right;
+}
+
+.sbi[data-align='center'] .sbi-note__list li {
+  justify-content: center;
+}
+
+.sbi[data-align='right'] .sbi-note__list li {
+  justify-content: flex-end;
 }
 
 /* ---------- shadows ---------- */

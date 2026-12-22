@@ -11,6 +11,7 @@
 import { Fragment, useEffect, useId, useState } from 'react';
 import { sized } from '@lib/covers';
 import { fetchRecent } from '@lib/seen';
+import { linkProps } from './links.js';
 import './ScrapbookItem.css';
 
 /** Dark words on a light colour, light words on a dark one */
@@ -126,16 +127,16 @@ export function DoodleShape({ shape, color }) {
  * wait).
  */
 export default function ScrapbookItem({ item, shape, near = true }) {
-  const element = <Thing item={item} shape={shape} near={near} linked={Boolean(item.href)} />;
-  if (!item.href) return element;
+  const link = linkProps(item.href);
+  // Words that flow under a title have no place for a link to take: theirs is round the words
+  const flow = item.type === 'text' && item.y == null;
+  const element = <Thing item={item} shape={shape} near={near} linked={Boolean(link) && !flow} link={flow ? link : null} />;
+  if (!link || flow) return element;
   // The link takes the thing's place and tilt; the thing sits in it
-  const external = /^(https?:|mailto:)/.test(item.href);
   return (
     <a
       className="sbi-link"
-      href={item.href}
-      target={external && !item.href.startsWith('mailto:') ? '_blank' : undefined}
-      rel={external ? 'noopener noreferrer' : undefined}
+      {...link}
       style={{ left: `calc(var(--pu) * ${item.x})`, top: `calc(var(--pu) * ${item.y})`, '--tilt': `${item.tilt}deg` }}
       data-edit={item.__key}
     >
@@ -144,7 +145,7 @@ export default function ScrapbookItem({ item, shape, near = true }) {
   );
 }
 
-function Thing({ item, shape, near, linked }) {
+function Thing({ item, shape, near, linked, link }) {
   const { type, x = 0, y = 0, w, tilt = 0 } = item;
   // Words with no y flow under the spread's title, so take no place of their own
   const flow = type === 'text' && item.y == null;
@@ -152,7 +153,7 @@ function Thing({ item, shape, near, linked }) {
     'data-type': type,
     'data-flow': flow || undefined,
     // In dev's editor: the thing's name, on what's placed on the page (the link, when it has one)
-    'data-edit': linked || flow ? undefined : item.__key,
+    'data-edit': linked ? undefined : item.__key,
     style: linked || flow ? { '--w': w } : { left: `calc(var(--pu) * ${x})`, top: `calc(var(--pu) * ${y})`, '--w': w, '--tilt': `${tilt}deg` },
   };
 
@@ -229,22 +230,13 @@ function Thing({ item, shape, near, linked }) {
       );
     case 'receipt':
       return (
-        <div className="sbi sbi--receipt" {...common} style={{ ...common.style, ...(item.size && { '--size': item.size }) }}>
+        <div className="sbi sbi--receipt" {...setAs(item)} {...common} style={{ ...common.style, ...inks(null, item.highlight), ...(item.size && { '--size': item.size }) }}>
           <div className="sbi-receipt__body">
             <p className="sbi-receipt__title">{item.title}</p>
             <ul className="sbi-receipt__lines">
-              {item.lines.map((line) => (
-                <li key={line}>
-                  {/* !!words!! gone over in heavier ink, as in the text items */}
-                  {line.split(/(!!.+?!!)/g).map((part, i) =>
-                    i % 2 ? (
-                      <strong key={i} className="sbi-bold">
-                        {joined(part.slice(2, -2))}
-                      </strong>
-                    ) : (
-                      joined(part)
-                    ),
-                  )}
+              {item.lines.map((line, i) => (
+                <li key={`${i}${line}`}>
+                  {penned(line, linked)}
                 </li>
               ))}
             </ul>
@@ -289,15 +281,17 @@ function Thing({ item, shape, near, linked }) {
       return (
         <p
           className="sbi sbi--label"
+          {...setAs(item)}
           {...common}
           style={{
             ...common.style,
+            ...inks(inkOn(item.color), item.highlight),
             '--c': item.color,
             '--ink': inkOn(item.color),
             ...(item.size && { fontSize: `calc(var(--pu) * ${item.size})` }),
           }}
         >
-          {item.text}
+          {penned(item.text, linked)}
         </p>
       );
     case 'note':
@@ -305,18 +299,21 @@ function Thing({ item, shape, near, linked }) {
         <div
           className="sbi sbi--note"
           data-titled={item.title ? '' : undefined}
+          {...setAs(item)}
           {...common}
-          style={{ ...common.style, '--c': item.color, ...(item.size && { fontSize: `calc(var(--pu) * ${item.size})` }) }}
+          style={{ ...common.style, ...inks(null, item.highlight), ...(item.spacing && { lineHeight: item.spacing }), '--c': item.color, ...(item.size && { fontSize: `calc(var(--pu) * ${item.size})` }) }}
         >
           {item.title && <p className="sbi-note__title">{item.title}</p>}
           {item.list ? (
             <ul className="sbi-note__list">
-              {item.list.map((line) => (
-                <li key={line}>{line}</li>
+              {item.list.map((line, i) => (
+                <li key={`${i}${line}`}>
+                  <span>{penned(line, linked)}</span>
+                </li>
               ))}
             </ul>
           ) : (
-            <p className="sbi-note__text">{item.text}</p>
+            <p className="sbi-note__text">{penned(item.text ?? '', linked)}</p>
           )}
         </div>
       );
@@ -363,9 +360,13 @@ function Thing({ item, shape, near, linked }) {
         <div
           className="sbi sbi--text"
           data-quiet={item.quiet || undefined}
+          data-inked={item.color ? '' : undefined}
+          {...setAs(item)}
           {...common}
           style={{
             ...common.style,
+            ...inks(item.color, item.highlight),
+            ...(item.spacing && { lineHeight: item.spacing }),
             ...offTrue(`${item.heading}${item.text}`),
             '--size': item.size ?? 6,
             ...(item.gap != null && { marginTop: `calc(var(--pu) * ${item.gap})` }),
@@ -373,7 +374,7 @@ function Thing({ item, shape, near, linked }) {
           }}
         >
           {item.heading && <h3 className="sbi-text__heading">{item.heading}</h3>}
-          {item.text && <p className="sbi-text__body">{marked(item.text)}</p>}
+          {item.text && <p className="sbi-text__body">{link ? <a {...link} className="sbi-words-link">{marked(item.text, true)}</a> : marked(item.text, linked)}</p>}
         </div>
       );
     case 'live':
@@ -428,40 +429,74 @@ function joined(text) {
 }
 
 /**
- * Words marked three ways, as a pen and a highlighter would: between double asterisks
- * (**like this**) gone over with the highlighter, between double underscores (__like this__)
- * underlined in pen, between double exclamation marks (!!like this!!) written over again, in
- * heavier ink. One mark can hold another (**!!like this!!**: highlighted and heavier)
+ * Words marked as a pen and a highlighter would:
+ *   **words**      gone over with the highlighter (in the thing's `highlight` colour)
+ *   __words__      underlined in pen
+ *   !!words!!      written over again, in heavier ink
+ *   ~~words~~      crossed out
+ *   ((words))      ringed in pen
+ *   [words](link)  a link: a page here (/work/), another site, or an email address
+ * One mark can hold another (**!!like this!!**: highlighted and heavier). The editor's
+ * buttons write them (ScrapbookEditor.jsx).
  */
 const MARKS = {
   '**': { Tag: 'mark', className: 'sbi-mark' },
   __: { Tag: 'span', className: 'sbi-under' },
   '!!': { Tag: 'strong', className: 'sbi-bold' },
+  '~~': { Tag: 's', className: 'sbi-strike' },
+  '((': { Tag: 'span', className: 'sbi-ring', whole: true },
 };
+const MARKED = /(\*\*.+?\*\*|__.+?__|!!.+?!!|~~.+?~~|\(\(.+?\)\)|\[[^\]\n]+\]\([^()\s]+\))/g;
+const holdsMark = (words) => words.search(MARKED) >= 0;
 
-function marked(text) {
-  const parts = text.split(/(\*\*.+?\*\*|__.+?__|!!.+?!!)/g);
+/** One mark's tag, its attributes and its words. In a thing that is a link already, a link
+ * in its words is left as words: one link can't hold another */
+function markOf(part, linked) {
+  if (part[0] === '[') {
+    const [, words, to] = /^\[([^\]]+)\]\(([^()\s]+)\)$/.exec(part);
+    const link = linked ? null : linkProps(to);
+    return { Tag: link ? 'a' : 'span', props: link ? { ...link, className: 'sbi-words-link' } : {}, words, whole: true };
+  }
+  const { Tag, className, whole } = MARKS[part.slice(0, 2)];
+  return { Tag, props: { className }, words: part.slice(2, -2), whole };
+}
+
+/** Marked words on a paper bit (a note, a label, a receipt), set straight */
+function penned(text, linked) {
+  return text.split(MARKED).map((part, i) => {
+    if (i % 2 === 0) return <Fragment key={i}>{joined(part)}</Fragment>;
+    const { Tag, props, words } = markOf(part, linked);
+    return (
+      <Tag key={i} {...props}>
+        {penned(words, linked)}
+      </Tag>
+    );
+  });
+}
+
+function marked(text, linked) {
+  const parts = text.split(MARKED);
   return parts.map((part, i) => {
     if (i % 2 === 0) {
       // What comes straight after a mark (a comma, a colon) is written with it
       const rest = i > 0 ? part.replace(/^\S+/, '') : part;
       return <Hand key={i} seed={text + i}>{rest}</Hand>;
     }
-    const { Tag, className } = MARKS[part.slice(0, 2)];
-    const words = part.slice(2, -2);
+    const { Tag, props, words, whole } = markOf(part, linked);
     const after = parts[i + 1]?.match(/^\S+/)?.[0];
-    // A mark inside: its words marked in turn (and, so, free to wrap)
-    if (/\*\*.+?\*\*|__.+?__|!!.+?!!/.test(words)) {
+    // A mark inside: its words marked in turn (and, so, free to wrap). A ring or a link is
+    // one piece, so it isn't cut before its last word either
+    if (whole || holdsMark(words)) {
       return (
         <Fragment key={i}>
-          <Tag className={className}>{marked(words)}</Tag>
+          <Tag {...props}>{marked(words, linked)}</Tag>
           {after && <Hand seed={text + i + after}>{after}</Hand>}
         </Fragment>
       );
     }
     if (!after) {
       return (
-        <Tag key={i} className={className}>
+        <Tag key={i} {...props}>
           <Hand seed={text + i}>{words}</Hand>
         </Tag>
       );
@@ -471,12 +506,12 @@ function marked(text) {
     return (
       <span key={i}>
         {cut > 0 && (
-          <Tag className={className}>
+          <Tag {...props}>
             <Hand seed={text + i}>{words.slice(0, cut)}</Hand>
           </Tag>
         )}
         <span className="sbi-nowrap">
-          <Tag className={className}>
+          <Tag {...props}>
             <Hand seed={text + i + 'last'}>{words.slice(cut)}</Hand>
           </Tag>
           <Hand seed={text + i + after}>{after}</Hand>
@@ -485,6 +520,26 @@ function marked(text) {
     );
   });
 }
+
+/** A line drawn in pen, stretched along the words it marks */
+const line = (box, path, color) =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='${box}' preserveAspectRatio='none'><path d='${path}' fill='none' stroke='${color}' stroke-width='1.5' stroke-linecap='round' vector-effect='non-scaling-stroke'/></svg>`)}")`;
+
+/** The marks' lines in a thing's own ink, when it isn't the usual pen's; and its highlighter */
+function inks(ink, highlight) {
+  return {
+    ...(ink && {
+      '--pen-under': line('0 0 100 10', 'M1 5.5C18 3.8 34 6.6 52 5S84 3.6 99 4.8', ink),
+      '--pen-strike': line('0 0 100 10', 'M1 6.2C22 3.6 40 7 60 4.6S88 5.8 99 3.8', ink),
+      '--pen-ring': line('0 0 100 40', 'M58 3C28 0 3 7 3 20s25 18 50 17 45-7 44-19S70 2 40 5', ink),
+      '--pen-link': line('0 0 100 10', 'M1 5.5C18 3.8 34 6.6 52 5S84 3.6 99 4.8', ink),
+    }),
+    ...(highlight && { '--pen-highlight': highlight }),
+  };
+}
+
+/** How a thing's words are set, when not as its kind usually is: attributes for its CSS */
+const setAs = ({ font, align }) => ({ 'data-font': font, 'data-align': align });
 
 /**
  * Words written by hand: each sits a little off the line and leans its own way, by a
