@@ -53,8 +53,12 @@ Its content is one file, `src/data/scrapbook.ts`: chapters, spreads, and the thi
 2. Click **edit** under the book.
 3. Click a thing to pick it. Drag it to move it, drag its corner to resize it, and drag the handle above it to tilt it. Drag a picture's label to move only the label.
 4. The panel shows the picked thing's numbers, words, font size and colour. It can copy, layer and delete the thing, and add text, notes, labels, tape and doodles.
-5. **picture…** opens the library: the pictures already in the book, the images not used yet, the logos, and **Upload**. An upload is compressed (WebP, 1,600 px at most, no camera or location data), kept as `src/assets/scrapbook/<name>.webp`, and the original is not saved.
-6. **Save** (⌘S) writes the changes into `scrapbook.ts`, changing only those lines, and makes the small copy of any new picture.
+5. Double-click words to change them. The buttons over the field highlight, thicken, underline, cross out, ring or link what's selected; they write marks into the words (`**highlighted**`, `!!heavier!!`, `__underlined__`, `~~crossed out~~`, `((ringed))`, `[words](/work/)`). The font, the side to line up on, the line space and the highlighter's colour are for the whole thing. Words that flow under a page's title can be changed, but not moved.
+6. **link, for the whole thing** makes a picture, a text or a sticker go somewhere: a web address, an email, or a page here (`/work/`, `#scrapbook/media`).
+7. **picture…** opens the library: the pictures already in the book, the images not used yet, the logos, and **Upload**. An upload is compressed (WebP, 1,600 px at most, no camera or location data), kept as `src/assets/scrapbook/<name>.webp`, and the original is not saved.
+8. **Save** (⌘S) writes the changes into `scrapbook.ts`, changing only those lines, and makes the small copy of any new picture.
+
+Keys in the words: ⌘B heavier, ⌘U underline, ⌘K link, ⇧⌘H highlight, ⇧⌘X cross out, ⇧⌘O ring.
 
 Keys: arrows nudge (Shift: 5), Delete removes, Esc deselects, ⌘Z undoes, ⌘D copies, `]` and `[` bring forward and send back.
 

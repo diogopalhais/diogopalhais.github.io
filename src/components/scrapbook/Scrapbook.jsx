@@ -791,7 +791,7 @@ export default function Scrapbook({ volume: given, shapes, start = 0, embedded =
                           key={chapter.slug}
                           type="button"
                           className="scrapbook__tab"
-                          style={{ top: `${3 + index * 9.6}%`, '--c': chapter.tab.color, '--on': inkOn(chapter.tab.color) }}
+                          style={{ top: `${5.2 + index * 9}%`, '--c': chapter.tab.color, '--on': inkOn(chapter.tab.color) }}
                           aria-label={`Go to ${chapter.title}`}
                           onClick={(event) => {
                             event.stopPropagation();

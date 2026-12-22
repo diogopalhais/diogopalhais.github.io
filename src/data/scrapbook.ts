@@ -71,6 +71,19 @@ export interface ScrapbookPicture extends Placed {
   fix?: 'corners' | 'none';
 }
 
+/**
+ * How a thing's words are set, when not as its kind usually is. In them, words may be marked:
+ * **highlighted**, __underlined__, !!gone over in heavier ink!!, ~~crossed out~~, ((ringed))
+ * or [a link](https://example.com)
+ */
+interface Worded {
+  /** hand: the handwriting. marker: the titles' felt-tip. typed: a typewriter. print: the site's own font */
+  font?: 'hand' | 'marker' | 'typed' | 'print';
+  align?: 'left' | 'center' | 'right';
+  /** The highlighter's colour (yellow when not set) */
+  highlight?: string;
+}
+
 /** plain: masking tape. grid: see-through tape printed with squares. hazard: black and yellow
  * stripes. ruler: a tape measure's marks */
 export type ScrapbookPattern = 'plain' | 'grid' | 'hazard' | 'ruler';
@@ -91,7 +104,7 @@ export interface ScrapbookTicket extends Placed {
 }
 
 /** A till receipt, a list of lines and a total */
-export interface ScrapbookReceipt extends Placed {
+export interface ScrapbookReceipt extends Placed, Worded {
   type: 'receipt';
   title: string;
   lines: string[];
@@ -108,14 +121,16 @@ export interface ScrapbookTag extends Placed {
 }
 
 /** A strip of label, a few words on it */
-export interface ScrapbookLabel extends Placed {
+export interface ScrapbookLabel extends Placed, Worded {
   type: 'label';
   text: string;
   color: string;
+  /** The words' size, in percent of the page's width: when not set, they grow with its width */
+  size?: number;
 }
 
 /** A sticky note; its words, or a list of boxes to tick */
-export interface ScrapbookNote extends Placed {
+export interface ScrapbookNote extends Placed, Worded {
   type: 'note';
   /** A heading over the words: the writing gets smaller, and a list loses its boxes */
   title?: string;
@@ -124,6 +139,8 @@ export interface ScrapbookNote extends Placed {
   color: string;
   /** The writing's size, for more words than the note's own size fits */
   size?: number;
+  /** The room between lines, in lines (1.05 when not set) */
+  spacing?: number;
 }
 
 /**
@@ -222,11 +239,10 @@ export interface ScrapbookMark extends Placed {
 }
 
 /**
- * Words written on the page: a heading in marker over them, if it has one. Words may be
- * marked: **highlighted**, __underlined__ or !!gone over in heavier ink!!. Without a y they flow
+ * Words written on the page: a heading in marker over them, if it has one. Without a y they flow
  * under the spread's title, one under another, on its left page (x, w and tilt unused)
  */
-export interface ScrapbookText extends Omit<Placed, 'y'> {
+export interface ScrapbookText extends Omit<Placed, 'y'>, Worded {
   type: 'text';
   y?: number;
   heading?: string;
@@ -234,6 +250,8 @@ export interface ScrapbookText extends Omit<Placed, 'y'> {
   text?: string;
   /** The words' size, in percent of the page's width (6 when not set) */
   size?: number;
+  /** The room between lines, in lines (1.08 when not set) */
+  spacing?: number;
   /** Written lighter, for a note in the margin */
   quiet?: boolean;
   /** Its ink, when not the usual pen's */
@@ -509,14 +527,34 @@ export const scrapbook: ScrapbookVolume = {
           subtitle: 'my own, built after hours',
           right: { title: 'Side projects', continued: true },
           items: [
-            { type: 'picture', id: 'convencionados', src: 'src/assets/photos/convencionados-browser-transparent.webp', title: 'Convencionados', note: 'SNS provider search', kind: 'cutout', page: 'left', x: 10, y: 33.5, w: 80.5, tilt: -2, label: 'Convencionados', href: '/work/convencionados/' },
-            { type: 'text', text: "find where to get exams covered by the !!SNS!!, Portugal's national health service, __near you__.", page: 'left', x: 10, y: 92.5, w: 80, tilt: 0, size: 6 },
+            { type: 'picture', id: 'convencionados', src: 'src/assets/photos/convencionados-browser-transparent.webp', title: 'Convencionados', note: 'SNS provider search', kind: 'cutout', page: 'left', x: 6.5, y: 28, w: 59, tilt: -2, label: 'v1', href: '/work/convencionados/', labelAt: 'left' },
+            { type: 'text', text: "find where to get exams covered by the !!SNS!!, Portugal's national health service, __near you__.", page: 'left', x: 14.5, y: 117.5, w: 80.5, tilt: 0, size: 4.8 },
 
-            { type: 'picture', id: 'seen', src: 'src/assets/photos/seen-iphone-transparent.webp', title: 'Seen', note: 'media tracker', kind: 'cutout', page: 'right', x: 10.5, y: 23, w: 33, tilt: -3, label: 'Seen', href: '/work/seen/' },
-            { type: 'text', text: 'logs __every__ film, show and game I watch or play. It feeds the !!media pages!!.', page: 'right', x: 48, y: 42, w: 40.5, tilt: 0, size: 5.4 },
-            { type: 'picture', id: 'matchfind', src: 'src/assets/scrapbook/matchfind.png', title: 'MatchFind', note: 'find players for your next game', kind: 'print', page: 'right', x: 36, y: 107.5, w: 57, tilt: 3, label: 'MatchFind', labelAt: 'left', href: 'https://github.com/diogopalhais/matchfind' },
-            { type: 'text', text: 'find players for your __next game__.', page: 'right', x: 7, y: 105, w: 31, tilt: -2, size: 5.4 },
+            { type: 'picture', id: 'seen', src: 'src/assets/photos/seen-iphone-transparent.webp', title: 'Seen', note: 'media tracker', kind: 'cutout', page: 'right', x: 20, y: 21.5, w: 25, tilt: -3, href: '/work/seen/' },
+            { type: 'text', text: 'logs __every__ film, show and game I watch or play. It feeds the !!media pages!!.', page: 'right', x: 48, y: 29, w: 44.5, tilt: 0, size: 5.4 },
+            { type: 'picture', id: 'pasted-2026-12-22', src: 'src/assets/scrapbook/pasted-2026-12-22.webp', title: 'Pasted 2026 12 22', kind: 'print', page: 'left', x: 15.5, y: 60, w: 75.5, tilt: -5, label: 'v2 - current' },
+            { type: 'text', text: '**!!SEEN!!**', page: 'right', x: 47, y: 24, w: 10.5, tilt: -2, size: 6.1, highlight: '#f2a7b9', font: 'print', spacing: 0.8, quiet: true },
+            { type: 'text', text: '!!**CONVENCIONADOS**!!', color: BLUE, page: 'left', x: 7.5, y: 112, w: 40, tilt: -2, size: 6, font: 'typed', highlight: '#e6d6a6', quiet: true },
+            { type: 'picture', id: 'pasted-2026-12-22-2', src: 'src/assets/scrapbook/pasted-2026-12-22-2.webp', title: 'Pasted 2026 12 22 2', kind: 'print', page: 'right', x: 7, y: 77, w: 26.5, tilt: 0 },
+            { type: 'picture', id: 'pasted-2026-12-22-3', src: 'src/assets/scrapbook/pasted-2026-12-22-3.webp', title: 'Pasted 2026 12 22 3', kind: 'print', page: 'right', x: 35.5, y: 81, w: 26.5, tilt: 0 },
+            { type: 'picture', id: 'pasted-2026-12-22-4', src: 'src/assets/scrapbook/pasted-2026-12-22-4.webp', title: 'Pasted 2026 12 22 4', kind: 'print', page: 'right', x: 65, y: 76.5, w: 26, tilt: 0 },
           ],
+        },
+        {
+          slug: 'more-side-projects',
+          title: 'Side projects',
+          subtitle: 'more of my own',
+          continued: true,
+          right: { title: 'Side projects', continued: true },
+          items: [
+            { type: 'picture', id: 'pasted-2026-12-22-9', src: 'src/assets/scrapbook/pasted-2026-12-22-9.webp', title: 'Pasted 2026 12 22 9', kind: 'cutout', page: 'left', x: 5, y: 26.5, w: 69.5, tilt: -2 },
+            { type: 'picture', id: 'pasted-2026-12-22-7', src: 'src/assets/scrapbook/pasted-2026-12-22-7.webp', title: 'Pasted 2026 12 22 7', kind: 'print', page: 'left', x: 61, y: 91, w: 33.5, tilt: 7 },
+            { type: 'picture', id: 'pasted-2026-12-22-6', src: 'src/assets/scrapbook/pasted-2026-12-22-6.webp', title: 'Pasted 2026 12 22 6', kind: 'cutout', page: 'left', x: 74.5, y: 61.5, w: 18, tilt: -7 },
+            { type: 'text', text: 'Control panel companion for Claude Code on your laptop. It sits beside your terminal and shows where every session stands,', page: 'left', x: 7.5, y: 112.5, w: 82.5, tilt: 2, size: 4.5 },
+            { type: 'picture', id: 'pasted-2026-12-22-10', src: 'src/assets/scrapbook/pasted-2026-12-22-10.webp', title: 'Pasted 2026 12 22 10', kind: 'print', page: 'right', x: 9.5, y: 79, w: 83.5, tilt: -5 },
+            { type: 'picture', id: 'pasted-2026-12-22-11', src: 'src/assets/scrapbook/pasted-2026-12-22-11.webp', title: 'Pasted 2026 12 22 11', kind: 'print', page: 'right', x: 11, y: 26, w: 34, tilt: -4 },
+            { type: 'text', text: 'Crop, film looks and compression for photos, in your browser', page: 'right', x: 48.5, y: 36, w: 40, tilt: -2, size: 5.6 },
+            { type: 'text', text: '**photo-editor**', color: ORANGE, page: 'right', x: 53.5, y: 30.5, w: 40, tilt: -2, size: 5.6, font: 'typed' },],
         },
       ],
     },
@@ -529,19 +567,35 @@ export const scrapbook: ScrapbookVolume = {
           slug: 'hardware',
           title: 'Uses',
           subtitle: 'what I work with, and on',
-          right: { title: 'Hardware', subtitle: 'on my desk, and in my bag', titleAt: { x: 0.5, y: -3.5 } },
+          right: { title: 'Hardware', subtitle: 'for work, and in my bag', titleAt: { x: 0.5, y: -3 } },
           items: [
-            { type: 'marker', color: GREEN, page: 'left', x: 4, y: 30, w: 90, ratio: 0.74, strokes: 13, seed: 12, tilt: 1 },
-            { type: 'picture', id: 'setup', src: 'src/assets/scrapbook/setup-1400.webp', title: 'The home desk', kind: 'print', page: 'left', x: 8, y: 34, w: 84, tilt: -1.5, label: 'the home desk' },
-            { type: 'note', text: 'looking for a nice OLED monitor to upgrade', color: TAB.sand, page: 'left', x: 12, y: 102, w: 32, tilt: -4, size: 5.6 },
-            { type: 'picture', id: 'duck', src: 'src/assets/scrapbook/stuck/duck.webp', title: 'A rubber duck', kind: 'cutout', page: 'left', x: 49.5, y: 108, w: 20.5, tilt: 6 },
+            { type: 'marker', color: GREEN, page: 'left', x: 8.5, y: 47.5, w: 100, ratio: 0.74, strokes: 13, seed: 12, tilt: 89 },
 
-            { type: 'picture', id: 'macbook', src: '/images/macbook-pro.webp', title: 'MacBook Pro 16"', note: 'M4 Pro, 24GB, for work', kind: 'cutout', page: 'right', x: 7, y: 37, w: 48, tilt: -3, label: 'MacBook Pro, M4 Pro', labelAt: 'left' },
-            { type: 'picture', id: 'iphone', src: '/images/iphone-16-plus.webp', title: 'iPhone 16 Plus', kind: 'cutout', page: 'right', x: 50, y: 36.5, w: 13, tilt: 8, label: 'iPhone 16 Plus', labelAt: 'top-right' },
-            { type: 'receipt', title: 'home setup', lines: ['Custom desktop', 'Ryzen 5, RTX 4060\u00a0Ti, 32GB', 'Philips 27" monitor', 'Razer Basilisk X', 'SteelSeries Apex 3 TKL', 'Sony WH-1000XM5'], page: 'right', x: 2, y: 85, w: 58, tilt: 2, size: 5.2 },
-            { type: 'picture', id: 'xm5', src: '/images/sony-wh-1000xm5.webp', title: 'Sony WH-1000XM5', kind: 'cutout', page: 'right', x: 72.5, y: 31, w: 23, tilt: 6, label: 'Sony WH-1000XM5' },
-            { type: 'picture', id: 'x-t100', src: '/images/fujifilm-x-t100-front.webp', title: 'Fujifilm X-T100', kind: 'cutout', page: 'right', x: 69.5, y: 76.5, w: 25, tilt: 5, label: 'Fujifilm X-T100' },
-            { type: 'receipt', title: 'on the go', lines: ['iPhone 16 Plus', 'Apple Watch SE', 'LG Tone Free FP5'], page: 'right', x: 52, y: 106, w: 41, tilt: -3, size: 5.2 },
+            { type: 'picture', id: 'macbook', src: '/images/macbook-pro.webp', title: 'MacBook Pro 16"', note: 'M4 Pro, 24GB, for work', kind: 'cutout', page: 'right', x: 7, y: 37, w: 48, tilt: -3, label: 'MacBook Pro, M4 Pro', labelAt: 'left', labelX: 3.5, labelY: 1 },
+            { type: 'picture', id: 'iphone', src: '/images/iphone-16-plus.webp', title: 'iPhone 16 Plus', kind: 'cutout', page: 'right', x: 48.5, y: 33.5, w: 13, tilt: 8, label: 'iPhone 16 Plus', labelAt: 'top-right', labelX: -1, labelY: -1 },
+            { type: 'picture', id: 'xm5', src: '/images/sony-wh-1000xm5.webp', title: 'Sony WH-1000XM5', kind: 'cutout', page: 'right', x: 75, y: 34.5, w: 21.5, tilt: 6, label: 'Sony WH-1000XM5' },
+            { type: 'picture', id: 'x-t100', src: '/images/fujifilm-x-t100-front.webp', title: 'Fujifilm X-T100', kind: 'cutout', page: 'right', x: 56, y: 87, w: 35, tilt: 5, label: 'Fujifilm X-T100' },
+            { type: 'receipt', title: 'on the go', lines: ['iPhone 16 Plus', 'Apple Watch SE', 'LG Tone Free FP5'], page: 'right', x: 6, y: 92, w: 43, tilt: -3, size: 5.2 },
+            { type: 'picture', id: 'img-4150-edited', src: 'src/assets/scrapbook/img-4150-edited.webp', title: 'The home desk, with two monitors and a PS5', kind: 'print', page: 'left', x: 6, y: 37, w: 81, tilt: -5, label: 'workspace', labelAt: 'center', labelX: -5.5, labelY: 1 },
+            { type: 'picture', id: 'duck', src: 'src/assets/scrapbook/stuck/duck.webp', title: 'A rubber duck', kind: 'cutout', page: 'left', x: 68.5, y: 113.5, w: 20.5, tilt: 6 },
+            { type: 'text', text: 'new dual monitor setup', color: BLUE, page: 'left', x: 9, y: 47, w: 55, tilt: -2, size: 5.6 },
+          ],
+        },
+        {
+          slug: 'desk',
+          title: 'Desk',
+          subtitle: 'new oled monitor',
+          right: { title: 'Play', subtitle: 'gaming', slug: 'play' },
+          items: [
+            { type: 'picture', id: 'omen-27q', src: 'src/assets/scrapbook/hyperx-omen-27q.webp', title: 'HyperX OMEN OLED 27q', note: '27", QHD, 240Hz', kind: 'cutout', page: 'left', x: 9, y: 30, w: 74, tilt: -2.5, label: 'HyperX OMEN OLED 27q', labelAt: 'left' },
+            { type: 'picture', id: 'mx-master-4', src: 'src/assets/scrapbook/mx-master-4.webp', title: 'Logitech MX Master 4', kind: 'cutout', page: 'left', x: 67.5, y: 93.5, w: 22, tilt: 9, label: 'MX Master 4', labelX: 2 },
+            { type: 'receipt', title: 'home setup', lines: ['**OMEN OLED 27q, 240Hz**', 'Philips 27" monitor', '**Logitech MX Master 4**', 'SteelSeries Apex 3 TKL', 'Sony WH-1000XM5'], page: 'left', x: 5, y: 91.5, w: 54, tilt: 2, size: 5.2 },
+
+            { type: 'marker', color: SKY, page: 'right', x: 12, y: 46, w: 76, ratio: 0.82, strokes: 11, seed: 7, tilt: -3 },
+            { type: 'picture', id: 'ps5', src: 'src/assets/scrapbook/ps5-slim-transparent.webp', title: 'PlayStation 5 Slim', note: 'with its DualSense controller', kind: 'cutout', page: 'right', x: 14.5, y: 42.5, w: 75, tilt: 2, label: 'PlayStation 5', labelAt: 'left' },
+            { type: 'text', text: 'gaming pc out ps5 in', color: BLUE, page: 'right', x: 18.5, y: 37, w: 48.5, tilt: -2, size: 5.7 },
+            { type: 'text', text: 'NEW', color: RED, page: 'left', x: 13.5, y: 76, w: 11.5, tilt: -19, size: 6.4 },
+            { type: 'text', text: 'NEW', color: RED, page: 'left', x: 64, y: 95.5, w: 11.5, tilt: -47, size: 6.4 },
           ],
         },
         {

@@ -79,7 +79,7 @@ let named = new Map();
 
 /** A value as it's written in the file: numbers plain, words in quotes, a known colour by its name */
 const literal = (value, key) => {
-  if (typeof value === 'string' && (key === 'color' || key === 'accent') && named.has(value.toLowerCase())) return named.get(value.toLowerCase());
+  if (typeof value === 'string' && (key === 'color' || key === 'accent' || key === 'highlight') && named.has(value.toLowerCase())) return named.get(value.toLowerCase());
   if (typeof value === 'number') return String(Math.round(value * 100) / 100);
   if (typeof value === 'string') return value.includes("'") ? JSON.stringify(value) : `'${value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n')}'`;
   if (typeof value === 'boolean' || value === null) return String(value);
@@ -89,7 +89,7 @@ const literal = (value, key) => {
 };
 
 // The order a new item's properties are written in, as the file writes them
-const ORDER = ['type', 'id', 'src', 'title', 'text', 'name', 'brand', 'look', 'pattern', 'shape', 'list', 'lines', 'total', 'note', 'kind', 'color', 'page', 'x', 'y', 'w', 'ratio', 'strokes', 'seed', 'tilt', 'size', 'label', 'labelAt', 'labelX', 'labelY', 'fix', 'href'];
+const ORDER = ['type', 'id', 'src', 'title', 'heading', 'text', 'name', 'brand', 'look', 'pattern', 'shape', 'list', 'lines', 'total', 'note', 'kind', 'color', 'page', 'x', 'y', 'w', 'ratio', 'strokes', 'seed', 'tilt', 'size', 'font', 'align', 'spacing', 'highlight', 'quiet', 'label', 'labelAt', 'labelX', 'labelY', 'fix', 'href'];
 const objectText = (item, skip = []) => {
   const keys = Object.keys(item).filter((key) => !key.startsWith('__') && key !== 'mark' && item[key] !== undefined && !skip.includes(key));
   keys.sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
@@ -225,7 +225,9 @@ export function applyChanges(original, spreads) {
     const start = elements.length ? elements.pos : array.getStart(source) + 1;
     let end = elements.length ? elements.at(-1).end : start;
     if (original[end] === ',') end += 1;
-    edits.push([start, end, parts.map((part) => `${part},`).join('')]);
+    // (a list that was empty was written `[]`: its bracket goes on a line of its own)
+    const close = !elements.length && parts.length ? `\n${indent.slice(2)}` : '';
+    edits.push([start, end, parts.map((part) => `${part},`).join('') + close]);
   }
   edits.sort((a, b) => b[0] - a[0]);
   for (const [start, end, insert] of edits) text = text.slice(0, start) + insert + text.slice(end);

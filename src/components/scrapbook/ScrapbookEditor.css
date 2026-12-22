@@ -78,6 +78,11 @@
   display: grid;
   gap: 10px;
   width: 300px;
+  /* (taller than a small screen when everything about a thing is open: it scrolls) */
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
   padding: 12px;
   border: 1px solid rgb(255 255 255 / 0.12);
   border-radius: 12px;
@@ -201,6 +206,91 @@
 
 .sbe-status {
   color: #a1a1aa;
+}
+
+/* ---------- words ---------- */
+
+.sbe-wide,
+.sbe-check {
+  grid-column: 1 / -1;
+}
+
+.sbe-tools,
+.sbe-choice {
+  display: flex;
+  gap: 4px;
+}
+
+.sbe-panel .sbe-tools button {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+}
+
+.sbe-tools mark {
+  padding: 0 3px;
+  background: #f5c933;
+  color: #1f1d1a;
+}
+
+.sbe-ring {
+  padding: 0 4px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 10px;
+}
+
+.sbe-panel .sbe-choice button {
+  flex: 1;
+  height: 28px;
+  padding: 0 4px;
+}
+
+.sbe-panel .sbe-choice button[aria-pressed='true'],
+.sbe-panel .sbe-tools button[aria-expanded='true'] {
+  border-color: #6b8cff;
+  background: rgb(107 140 255 / 0.25);
+}
+
+/* Each font's button is written in it */
+.sbe-panel .sbe-choice button[data-sample='hand'] {
+  font-family: var(--font-hand);
+  font-size: 17px;
+}
+
+.sbe-panel .sbe-choice button[data-sample='marker'] {
+  font-family: var(--font-marker);
+}
+
+.sbe-panel .sbe-choice button[data-sample='typed'] {
+  font-family: var(--font-mono);
+}
+
+.sbe-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  font-size: 12px;
+  color: #ededed;
+}
+
+.sbe-link {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid rgb(107 140 255 / 0.5);
+  border-radius: 8px;
+}
+
+.sbe-field input[aria-invalid] {
+  border-color: #ff8a80;
+}
+
+.sbe-error {
+  color: #ff8a80;
+  font-size: 12px;
 }
 
 /* ---------- colours ---------- */

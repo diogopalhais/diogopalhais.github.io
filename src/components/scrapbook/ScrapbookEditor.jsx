@@ -11,6 +11,11 @@
  *   - the panel at the bottom left adds a new thing to the page last clicked, copies, layers or
  *     takes out the picked one, and changes its numbers, words and colour (the book's own
  *     colours, or any)
+ *   - words: buttons over their field highlight, thicken, underline, cross out, ring or link
+ *     what's selected (EditorWords.jsx); a font, a side to line up on, the room between lines
+ *     and the highlighter's colour are for the whole thing. A double click on a thing goes to
+ *     its words. Words that flow under a page's title are picked and changed, not moved
+ *   - a link for the whole thing, a picture or words: where a click on it goes
  *   - "picture" opens the library: every picture in the book, the images and stickers in
  *     their folders not in it yet (their small copies are made as it saves), and the logos;
  *     and uploads a picture (a click on "Upload", dropped on the library, or pasted with ⌘V
@@ -27,6 +32,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Choice, LinkField, Words } from './EditorWords.jsx';
+import { linkTo } from './links.js';
 import './ScrapbookEditor.css';
 
 // What the panel can add, as the file writes them
@@ -34,6 +41,7 @@ const NEW = {
   text: { type: 'text', text: 'new words', w: 40, tilt: -2, size: 5.6 },
   note: { type: 'note', text: 'a note', color: '#ead256', w: 30, tilt: -4 },
   label: { type: 'label', text: 'a label', color: '#f3ead2', w: 40, tilt: 2 },
+  receipt: { type: 'receipt', title: 'a list', lines: ['one thing', 'another'], w: 44, tilt: 2, size: 5.2 },
   tape: { type: 'tape', pattern: 'plain', color: '#e6d6a6', w: 22, tilt: 6 },
   star: { type: 'doodle', shape: 'star', color: '#c8382c', w: 12, tilt: 8 },
   arrow: { type: 'doodle', shape: 'arrow', color: '#c8382c', w: 14, tilt: -30 },
@@ -44,6 +52,27 @@ const COLOURED = new Set(['note', 'label', 'tape', 'tag', 'ticket', 'mark', 'doo
 
 // The things with words in a size of their own (size: in page units, as x and w are)
 const SIZED = new Set(['text', 'note', 'label', 'receipt']);
+
+// The things whose words can be marked and set in another font
+const SET = new Set(['text', 'note', 'label', 'receipt']);
+
+// The things a click goes through, or that have links of their own
+const UNLINKED = new Set(['tape', 'marker', 'live']);
+
+const FONTS = [
+  ['hand', 'Hand', 'hand'],
+  ['marker', 'Marker', 'marker'],
+  ['typed', 'Typed', 'typed'],
+  ['print', 'Print', 'print'],
+];
+const SIDES = [
+  ['left', 'Left'],
+  ['center', 'Centre'],
+  ['right', 'Right'],
+];
+
+// Words that flow under a page's title: their place is the page's, not their own
+const flows = (item) => item?.type === 'text' && item.y == null;
 
 const half = (value) => Math.round(value * 2) / 2;
 
@@ -394,7 +423,8 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
       const at = locate(draftRef.current, key) ?? headAt(draftRef.current, key);
       if (!element || !at) return;
       const paper = placeOf(element)?.paper;
-      if (!paper) return;
+      // (words that flow under a title are picked, not moved)
+      if (!paper || flows(at.item)) return;
       // Screen pixels to a page's percent: the page's width, as drawn, over 100
       const unit = paper.getBoundingClientRect().width / 100;
       const rect = element.getBoundingClientRect();
@@ -503,12 +533,22 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
       event.preventDefault();
     };
 
+    // A double click goes to the thing's words, all of them selected
+    const onDouble = (event) => {
+      if (!ours(event)) return;
+      const words = document.querySelector('.sbe-panel [data-sbe-words]');
+      words?.focus();
+      words?.select();
+    };
+
+    stage.addEventListener('dblclick', onDouble, true);
     stage.addEventListener('pointerdown', onDown, true);
     stage.addEventListener('click', onClick, true);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     return () => {
       delete stage.dataset.sbe;
+      stage.removeEventListener('dblclick', onDouble, true);
       stage.removeEventListener('pointerdown', onDown, true);
       stage.removeEventListener('click', onClick, true);
       window.removeEventListener('pointermove', onMove);
@@ -558,6 +598,7 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
       else if (event.key.startsWith('Arrow')) {
         event.preventDefault();
         event.stopPropagation();
+        if (flows(picked.item)) return;
         const step = event.shiftKey ? 5 : 0.5;
         const { x = 0, y = 0 } = picked.item;
         const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
@@ -580,19 +621,103 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
         ) : (
           <input
             type="number"
-            step={key === 'tilt' ? 1 : key === 'size' ? 0.1 : 0.5}
-            min={key === 'size' ? 1 : undefined}
+            step={key === 'tilt' ? 1 : key === 'size' ? 0.1 : key === 'spacing' ? 0.05 : 0.5}
+            min={key === 'size' ? 1 : key === 'spacing' ? 0.6 : undefined}
             // (a font size left empty is the thing's own: as its width sets it)
-            placeholder={key === 'size' ? 'auto' : undefined}
+            placeholder={key === 'size' || key === 'spacing' ? 'auto' : undefined}
             value={value ?? ''}
             onChange={(event) =>
               event.target.value !== ''
                 ? update(selected, { [key]: Number(event.target.value) })
-                : ['size', 'labelX', 'labelY'].includes(key) && update(selected, { [key]: undefined })
+                : ['size', 'spacing', 'labelX', 'labelY'].includes(key) && update(selected, { [key]: undefined })
             }
           />
         )}
       </label>
+    );
+  };
+
+  // A colour from the file's own, or any; `none` names what it is when not set
+  const swatches = (key, name, none) => {
+    const value = picked.item[key];
+    return (
+      <div className="sbe-field" data-wide role="group" aria-label={name}>
+        <span>{name}</span>
+        <div className="sbe-swatches">
+          {palette.map((colour) => (
+            <button
+              key={colour.value}
+              type="button"
+              className="sbe-swatch"
+              style={{ background: colour.value }}
+              title={colour.name}
+              aria-label={colour.name}
+              aria-pressed={value?.toLowerCase() === colour.value}
+              onClick={() => update(selected, { [key]: colour.value })}
+            />
+          ))}
+          <input
+            type="color"
+            className="sbe-swatch sbe-swatch--any"
+            title="Any colour"
+            aria-label="Any colour"
+            value={/^#[0-9a-f]{6}$/i.test(value ?? '') ? value : '#000000'}
+            onChange={(event) => update(selected, { [key]: event.target.value })}
+          />
+          {none && value && (
+            <button type="button" onClick={() => update(selected, { [key]: undefined })}>
+              {none}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  // The words of a thing, whatever it keeps them in, and how they're set
+  const wordFields = () => {
+    const { item } = picked;
+    const { type } = item;
+    const set = SET.has(type);
+    const line = (key, name) => (
+      <label className="sbe-field" data-wide>
+        <span>{name}</span>
+        <input type="text" value={item[key] ?? ''} placeholder="none" onChange={(event) => update(selected, { [key]: event.target.value || undefined })} />
+      </label>
+    );
+    const marksIn = (key, name, more) => <Words key={`${selected} ${key}`} label={name} value={item[key]} links={!linkTo(item.href)} onChange={(value) => update(selected, { [key]: value })} {...more} />;
+    const words = [item.text, ...(item.lines ?? []), ...(item.list ?? [])].join(' ');
+    return (
+      <>
+        {type === 'text' && line('heading', 'heading')}
+        {type === 'note' && line('title', 'heading')}
+        {(type === 'receipt' || type === 'ticket' || type === 'picture') && field('title', 'text', type === 'picture' ? 'title, for screen readers' : 'title')}
+        {set && 'text' in item && marksIn('text', 'words')}
+        {set && item.lines && marksIn('lines', 'lines, one each', { lines: true, rows: 4 })}
+        {set && item.list && marksIn('list', 'list, one a line', { lines: true, rows: 4 })}
+        {!set && field('text', 'text')}
+        {!set && item.lines && (
+          <label className="sbe-field" data-wide>
+            <span>lines, one each</span>
+            <textarea rows={3} value={item.lines.join('\n')} onChange={(event) => update(selected, { lines: event.target.value.split('\n') })} />
+          </label>
+        )}
+        {type === 'receipt' && line('total', 'total')}
+        {set && (
+          <>
+            <Choice label="font" options={FONTS} value={item.font ?? (type === 'label' ? 'marker' : 'hand')} onChange={(font) => update(selected, { font: font === (type === 'label' ? 'marker' : 'hand') ? undefined : font })} />
+            <Choice label="line up" options={SIDES} value={item.align ?? 'left'} onChange={(align) => update(selected, { align: align === 'left' ? undefined : align })} />
+            {(type === 'text' || type === 'note') && field('spacing', 'number', 'line space')}
+            {type === 'text' && (
+              <label className="sbe-check">
+                <input type="checkbox" checked={Boolean(item.quiet)} onChange={(event) => update(selected, { quiet: event.target.checked || undefined })} />
+                small print, lighter
+              </label>
+            )}
+            {/\*\*.+?\*\*/.test(words) && swatches('highlight', 'highlighter', 'yellow')}
+          </>
+        )}
+      </>
     );
   };
 
@@ -642,8 +767,8 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
             className="sbe-box"
             style={{ left: box.left, top: box.top, width: box.width, height: box.height, rotate: `${box.tilt}deg` }}
           >
-            {/* (a heading is only moved: its size and lean are the book's) */}
-            {!picked?.head && (
+            {/* (a heading is only moved, and words that flow stay put: their size and lean are the book's) */}
+            {!picked?.head && !flows(picked?.item) && (
               <>
                 <span className="sbe-handle sbe-handle--size" data-sbe-handle="size" title="Drag to size" />
                 <span className="sbe-handle sbe-handle--turn" data-sbe-handle="turn" title="Drag to tilt (Shift: 5° steps)" />
@@ -691,41 +816,28 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
                 <span>{picked.where.extra ? { cover: 'cover', contents: 'index page', intro: 'first page' }[picked.where.extra] : `${picked.item.page} page`}</span>
               </p>
               <div className="sbe-fields">
-                {field('x')}
-                {field('y')}
-                {field('w')}
-                {field('tilt')}
-                {(SIZED.has(picked.item.type) || 'size' in picked.item) && field('size', 'number', 'font size')}
-                {(COLOURED.has(picked.item.type) || 'color' in picked.item) && (
-                  <div className="sbe-field" data-wide>
-                    <span>color</span>
-                    <div className="sbe-swatches">
-                      {palette.map(({ name, value }) => (
-                        <button
-                          key={value}
-                          type="button"
-                          className="sbe-swatch"
-                          style={{ background: value }}
-                          title={name}
-                          aria-label={name}
-                          aria-pressed={picked.item.color?.toLowerCase() === value}
-                          onClick={() => update(selected, { color: value })}
-                        />
-                      ))}
-                      <input
-                        type="color"
-                        className="sbe-swatch sbe-swatch--any"
-                        title="Any colour"
-                        aria-label="Any colour"
-                        value={/^#[0-9a-f]{6}$/i.test(picked.item.color ?? '') ? picked.item.color : '#000000'}
-                        onChange={(event) => update(selected, { color: event.target.value })}
-                      />
-                    </div>
-                  </div>
+                {flows(picked.item) ? (
+                  <p className="sbe-hint sbe-wide">These words follow the page's title, so they have no place of their own to move.</p>
+                ) : (
+                  <>
+                    {field('x')}
+                    {field('y')}
+                    {field('w')}
+                    {field('tilt')}
+                  </>
                 )}
-                {field('text', 'text')}
-                {field('title', 'text')}
-                {picked.item.type === 'picture' ? labelFields() : field('label', 'text')}
+                {(SIZED.has(picked.item.type) || 'size' in picked.item) && field('size', 'number', 'font size')}
+                {(COLOURED.has(picked.item.type) || 'color' in picked.item) && swatches('color', picked.item.type === 'text' ? 'ink' : 'color', picked.item.type === 'text' && "the pen's own")}
+                {wordFields()}
+                {picked.item.type === 'picture' && labelFields()}
+                {!UNLINKED.has(picked.item.type) && (
+                  <LinkField
+                    key={selected}
+                    value={picked.item.href}
+                    onChange={(href) => update(selected, { href })}
+                    hint={SET.has(picked.item.type) ? "Links on single words are off while the whole thing is a link." : undefined}
+                  />
+                )}
               </div>
               <div className="sbe-row">
                 <button type="button" onClick={duplicate} title="⌘D">Copy</button>
@@ -735,7 +847,7 @@ export default function ScrapbookEditor({ stageRef, draft, setDraft, original, f
               </div>
             </div>
           ) : (
-            <p className="sbe-hint">Click a thing on the open pages to pick it. Drag to move, onto the other page too; the corner sizes it, the top handle tilts it. A page's title moves and changes the same way. New things, and pictures pasted with ⌘V, go on the page you clicked last.</p>
+            <p className="sbe-hint">Click a thing on the open pages to pick it. Drag to move, onto the other page too; the corner sizes it, the top handle tilts it. Double click words to change them. A page's title moves and changes the same way. New things, and pictures pasted with ⌘V, go on the page you clicked last.</p>
           )}
 
           <div className="sbe-row sbe-add">
