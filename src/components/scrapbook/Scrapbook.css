@@ -452,8 +452,9 @@
   position: absolute;
   left: 100%;
   width: calc(var(--pu) * 8.4);
-  /* Ten down a page's edge (143 tall), a hair apart (Scrapbook.jsx places them) */
-  height: calc(var(--pu) * 13.2);
+  /* Ten down the straight part of a page's edge, a hair apart (Scrapbook.jsx places them, from
+     5.2% to 94.8%): beside a rounded corner (--corner-y) a tab would hang off the page */
+  height: 8.6%;
   padding: 0;
   border: 0;
   background: none;
@@ -483,7 +484,7 @@
   /* Written by hand, in the pen the pages are written in, large enough to read */
   color: #1f1d1a;
   font-family: var(--font-hand);
-  font-size: calc(var(--pu) * 4.1);
+  font-size: calc(var(--pu) * 3.8);
   text-transform: uppercase;
   font-weight: 400;
   /* The hand has one weight: a stroke of the same ink round each letter thickens it, as going
