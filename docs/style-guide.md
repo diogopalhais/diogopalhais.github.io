@@ -167,6 +167,14 @@ the role. The table-row rules above apply.
 No links or text: a wide, decorative line drawing (an animated area chart in SVG) across
 the bottom, 224px high on phones and 288px on desktop. It is hidden from screen readers.
 
+### Critter
+
+Beside the homepage's scrapbook note, one pixel character at a time (`Critter`; the drawings and
+their lines are in `data/critters.ts`): 12 pixels wide, with a dark outline, drawn at 24px.
+Every few seconds it ducks and another comes up. Pointed at, tapped or focused, it makes
+a joke about me, from what's on the site, in a tooltip: 13px text, the popover colour,
+radius 8px.
+
 ### Skip link
 
 Fixed in the top-left corner, off screen until focused, then it slides in: foreground

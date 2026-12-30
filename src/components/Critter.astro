@@ -1,0 +1,328 @@
+---
+/**
+ * A critter (data/critters.ts): one small pixel character, standing beside the homepage's
+ * scrapbook note. Every few seconds it ducks out of sight and another comes up in its place.
+ * Point at it, tap it or tab to it and it speaks, in a small dark tooltip; a click gets its
+ * next line.
+ *
+ * It stays put while it's spoken to, while the sky is off screen, and for visitors who ask
+ * for less motion. The idea is from the footer of hvpandya.com.
+ */
+import { critters, INKS } from '@/data/critters';
+
+/** Pixels a side: a drawing's 12, and one all round for its outline */
+const SIZE = 14;
+
+/** A drawing as paths, one a colour, each run of pixels a bar; the outline first, under it */
+function draw(pixels: string[]) {
+  const top = SIZE - 1 - pixels.length;
+  const at = (x: number, y: number) => {
+    const ink = pixels[y - top]?.[x - 1];
+    return ink && ink !== '.' ? ink : null;
+  };
+  const paths: Record<string, string> = { outline: '' };
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; ) {
+      const ink =
+        at(x, y) ??
+        (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)
+          ? 'outline'
+          : null);
+      let end = x + 1;
+      if (ink && ink !== 'outline') while (at(end, y) === ink) end++;
+      if (ink)
+        paths[ink] = `${paths[ink] ?? ''}M${x} ${y}h${end - x}v1h${x - end}z`;
+      x = end;
+    }
+  }
+  return Object.entries(paths).map(([ink, d]) => ({
+    d,
+    fill: ink === 'outline' ? INKS.k : INKS[ink],
+  }));
+}
+
+const cast = critters.map(({ id, name, lines }) => ({ id, name, lines }));
+const [first] = critters;
+---
+
+<span class="critter" data-critters={JSON.stringify(cast)}>
+  <svg class="critter__drawings" aria-hidden="true">
+    {
+      critters.map((critter) => (
+        <symbol id={`critter-${critter.id}`} viewBox={`0 0 ${SIZE} ${SIZE}`}>
+          {draw(critter.pixels).map((path) => (
+            <path d={path.d} fill={path.fill} />
+          ))}
+        </symbol>
+      ))
+    }
+  </svg>
+  <button
+    type="button"
+    class="critter__button"
+    data-critter={first.id}
+    aria-label={first.name}
+  >
+    <span class="critter__stage">
+      <svg
+        class="critter__body"
+        shape-rendering="crispEdges"
+        aria-hidden="true"
+      >
+        <use href={`#critter-${first.id}`}></use>
+      </svg>
+    </span>
+  </button>
+  <span class="critter__says" role="status"></span>
+</span>
+
+<style>
+  .critter {
+    position: relative;
+    display: inline-block;
+    pointer-events: auto;
+  }
+
+  .critter__drawings {
+    position: absolute;
+    width: 0;
+    height: 0;
+  }
+
+  /* As big as its drawing, with an invisible edge round it, so it's easy to press:
+     less of it towards the note, which is a button too */
+  .critter__button {
+    position: relative;
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .critter__button::before {
+    content: '';
+    position: absolute;
+    inset: -6px -14px -14px -6px;
+  }
+
+  /* What hides it as it ducks */
+  .critter__stage {
+    display: block;
+    overflow: hidden;
+  }
+
+  .critter__button:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  /* On a layer of its own throughout: put on one only to move, it would be redrawn as it
+     lands, a flicker */
+  .critter__body {
+    display: block;
+    width: 24px;
+    height: 24px;
+    will-change: translate;
+    transform-origin: bottom;
+    transition: translate 260ms var(--ease-reveal);
+  }
+
+  .critter__button[data-down] .critter__body {
+    translate: 0 100%;
+    transition: translate 180ms var(--ease-out);
+  }
+
+  /* Pressed, it squashes onto its feet */
+  .critter__button:active .critter__body {
+    scale: 1.04 0.9;
+  }
+
+  /* Under it, from its left edge, clear of the note */
+  .critter__says {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    width: max-content;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: var(--color-popover);
+    box-shadow: inset 0 0 0 1px var(--color-border);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 16px;
+    white-space: nowrap;
+    color: var(--color-foreground);
+    opacity: 0;
+    translate: 0 -4px;
+    pointer-events: none;
+    transition:
+      opacity 120ms var(--ease-out),
+      translate 120ms var(--ease-out);
+  }
+
+  .critter[data-speaking] .critter__says {
+    opacity: 1;
+    translate: 0 0;
+    transition-duration: 160ms;
+  }
+
+  /* Without room to its right, it runs to the left */
+  @media (width < 800px) {
+    .critter__says {
+      right: 0;
+      left: auto;
+    }
+  }
+
+  /* On a phone, on two lines */
+  @media (width < 640px) {
+    .critter__says {
+      max-width: 220px;
+      white-space: normal;
+      text-wrap: balance;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .critter__body {
+      transition: none;
+    }
+
+    .critter__says {
+      transition: opacity 120ms var(--ease-out);
+    }
+
+    .critter__button:active .critter__body {
+      scale: none;
+    }
+  }
+</style>
+
+<script>
+  interface Member {
+    id: string;
+    name: string;
+    lines: string[];
+  }
+
+  function wake(critter: HTMLElement) {
+    if (critter.dataset.awake) return;
+    critter.dataset.awake = 'true';
+    const cast: Member[] = JSON.parse(critter.dataset.critters!);
+    const button =
+      critter.querySelector<HTMLButtonElement>('.critter__button')!;
+    const body = critter.querySelector<SVGElement>('.critter__body')!;
+    const says = critter.querySelector<HTMLElement>('.critter__says')!;
+    const sky = critter.closest('[data-grain-sky]');
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    /** The line each says next */
+    const next = new Map<string, number>();
+    const speaking = () => critter.hasAttribute('data-speaking');
+
+    // The cast in a new order on every visit, each coming up in turn
+    for (let i = cast.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [cast[i], cast[j]] = [cast[j], cast[i]];
+    }
+    let up = 0;
+    const seat = () => {
+      button.dataset.critter = cast[up].id;
+      button.setAttribute('aria-label', cast[up].name);
+      button
+        .querySelector('use')!
+        .setAttribute('href', `#critter-${cast[up].id}`);
+    };
+    seat();
+
+    const speak = () => {
+      // Not while it's changing places
+      if (button.hasAttribute('data-ducking')) return;
+      const { id, lines } = cast[up];
+      const turn = next.get(id) ?? 0;
+      next.set(id, (turn + 1) % lines.length);
+      says.textContent = lines[turn];
+      critter.toggleAttribute('data-speaking', true);
+    };
+    const hush = () => critter.removeAttribute('data-speaking');
+
+    button.addEventListener(
+      'pointerenter',
+      (event) => event.pointerType === 'mouse' && speak()
+    );
+    button.addEventListener(
+      'pointerleave',
+      (event) => event.pointerType === 'mouse' && hush()
+    );
+    button.addEventListener(
+      'focus',
+      () => button.matches(':focus-visible') && !speaking() && speak()
+    );
+    button.addEventListener('blur', hush);
+    button.addEventListener('click', speak);
+    button.addEventListener(
+      'keydown',
+      (event) => event.key === 'Escape' && hush()
+    );
+
+    // A tap anywhere else ends it (a touch screen has no pointer to leave)
+    const elsewhere = (event: Event) => {
+      if (!critter.contains(event.target as Node)) hush();
+    };
+    document.addEventListener('pointerdown', elsewhere, true);
+
+    // It ducks, another comes up. Not while the scrapbook shows in the intro's place
+    let timer = 0;
+    const later = () =>
+      (timer = window.setTimeout(swap, 4000 + Math.random() * 2000));
+    const swap = () => {
+      later();
+      if (
+        speaking() ||
+        still.matches ||
+        document.hidden ||
+        button === document.activeElement ||
+        !sky?.hasAttribute('data-on') ||
+        !critter.checkVisibility({ opacityProperty: true }) ||
+        // Still coming up for the first time, with the note
+        body.getAnimations().length
+      )
+        return;
+      button.toggleAttribute('data-ducking', true);
+      button.toggleAttribute('data-down', true);
+      setTimeout(() => {
+        up = (up + 1) % cast.length;
+        seat();
+        button.removeAttribute('data-down');
+        setTimeout(() => {
+          button.removeAttribute('data-ducking');
+          // Pointed at, or tabbed to, while it was changing places: it speaks now
+          if (
+            button.matches(':focus-visible') ||
+            (button.matches(':hover') && matchMedia('(hover: hover)').matches)
+          )
+            speak();
+        }, 260);
+      }, 240);
+    };
+    later();
+
+    // The page is left: its timer and its listener go with it
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        clearTimeout(timer);
+        document.removeEventListener('pointerdown', elsewhere, true);
+      },
+      { once: true }
+    );
+  }
+
+  const wakeAll = () =>
+    document.querySelectorAll<HTMLElement>('[data-critters]').forEach(wake);
+  wakeAll();
+  document.addEventListener('astro:page-load', wakeAll);
+</script>
