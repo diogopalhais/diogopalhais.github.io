@@ -3,6 +3,7 @@ import BaseHead from '@components/BaseHead.astro';
 import TopBar from '@components/TopBar.astro';
 import CopyToast from '@components/CopyToast.astro';
 import ScrollFade from '@components/ScrollFade.astro';
+import CritterArt from '@components/CritterArt.astro';
 import GrainSky from '@components/GrainSky.astro';
 import SkyThemes from '@components/SkyThemes.astro';
 import { ViewTransitions } from 'astro:transitions';
@@ -55,6 +56,7 @@ const pageProps = sky ? { page: true, themes: true, class: 'page-sky' } : {};
     <a href="#main-content" class="skip-link">
       Skip to content
     </a>
+    <CritterArt />
     <Page {...pageProps}>
       {!bare && <TopBar parent={parent} current={title} wide={wide} />}
       <main id="main-content">
@@ -69,12 +71,16 @@ const pageProps = sky ? { page: true, themes: true, class: 'page-sky' } : {};
 
     <script>
       import { applySkyTheme } from '@lib/sky-theme';
+      import { follow } from '@lib/live';
       import { placeOf, visit } from '@lib/visits';
 
       // The visit counter (lib/visits.ts): this visit counted, once a session and never for
       // my own browser, from any page; the homepage shows the count (data-visits)
       document.addEventListener('astro:page-load', async () => {
-        const visits = await visit();
+        const counted = visit();
+        // Who else is here (lib/live.ts), for LiveVisitors. (After visit(), which reads ?me)
+        follow();
+        const visits = await counted;
         const line = document.querySelector<HTMLElement>('[data-visits]');
         if (!visits || !line) return;
         const count = `${visits.count.toLocaleString('en')} ${visits.count === 1 ? 'visit' : 'visits'}`;

@@ -8,11 +8,23 @@
  *              one came from (so you see the last visitor, not yourself)
  *   GET  /     reads the count and the last visitor's place without counting
  *
- * The place comes from Cloudflare's own geolocation of the request (request.cf): city and
+ * And who is on the site right now, people and bots apart (live.js; the site's side:
+ * src/lib/live.ts):
+ *
+ *   GET  /live       everyone
+ *   POST /live/here  a person's page says it's open; answers with everyone else
+ *   POST /live/gone  it closed
+ *
+ * The bots on that list are told by the site's edge worker, straight to the Live object:
+ * there is no public way to add one.
+ *
+ * For the counter, the place comes from Cloudflare's own geolocation of the request (request.cf): city and
  * country only. No IP address, cookie or history is kept: one place at a time, replaced by
  * the next visitor, and the total. The site decides when a visit counts (once per browser
  * session, never for the owner's own browser); requests from obvious bots are only read.
  */
+
+export { Live } from './live.js';
 
 // Crawlers, link previews and headless browsers don't count (most never run the script)
 const BOT = /bot|crawl|spider|slurp|preview|headless|lighthouse|monitor/i;
@@ -35,6 +47,14 @@ export default {
     if (!ok) return new Response('forbidden', { status: 403 });
 
     const url = new URL(request.url);
+    if (url.pathname === '/live' || url.pathname.startsWith('/live/')) {
+      const answer = await liveAnswer(request, url, env);
+      return new Response(answer.body, {
+        status: answer.status,
+        headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      });
+    }
+
     const counter = env.COUNTER.get(env.COUNTER.idFromName('site'));
     const counting = request.method === 'POST' && url.pathname === '/hit' && !BOT.test(request.headers.get('User-Agent') ?? '');
 
@@ -54,6 +74,24 @@ export default {
     });
   },
 };
+
+/** The live list: read, or told that a person is here or gone */
+async function liveAnswer(request, url, env) {
+  const live = env.LIVE.get(env.LIVE.idFromName('site'));
+  // (a bot that runs scripts is on the list already, told by the edge)
+  const here = url.pathname === '/live/here' && !BOT.test(request.headers.get('User-Agent') ?? '');
+  if (request.method !== 'POST' || !(here || url.pathname === '/live/gone')) return live.fetch('https://live/');
+  const text = await request.text();
+  if (text.length > 1000) return new Response('{}', { status: 413 });
+  let said;
+  try {
+    said = JSON.parse(text);
+  } catch {
+    return new Response('{}', { status: 400 });
+  }
+  const place = { city: request.cf?.city ?? null, country: request.cf?.country ?? null };
+  return live.fetch(`https://live${url.pathname.slice('/live'.length)}`, { method: 'POST', body: JSON.stringify({ ...said, ...place }) });
+}
 
 /** The count and the last visitor's place, kept in one place so visits never race */
 export class VisitorCounter {

@@ -1,0 +1,57 @@
+---
+/**
+ * The critters' drawings (data/critters.ts), once a page (BaseLayout), hidden: whatever shows
+ * one points at it, <use href="#critter-robot" />. The homepage's Critter does, and the faces
+ * of the people on the site (LiveVisitors).
+ */
+import { critters, INKS } from '@/data/critters';
+
+/** Pixels a side: a drawing's 12, and one all round for its outline */
+const SIZE = 14;
+
+/** A drawing as paths, one a colour, each run of pixels a bar; the outline first, under it */
+function draw(pixels: string[]) {
+  const top = SIZE - 1 - pixels.length;
+  const at = (x: number, y: number) => {
+    const ink = pixels[y - top]?.[x - 1];
+    return ink && ink !== '.' ? ink : null;
+  };
+  const paths: Record<string, string> = { outline: '' };
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; ) {
+      const ink =
+        at(x, y) ??
+        (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)
+          ? 'outline'
+          : null);
+      let end = x + 1;
+      if (ink && ink !== 'outline') while (at(end, y) === ink) end++;
+      if (ink)
+        paths[ink] = `${paths[ink] ?? ''}M${x} ${y}h${end - x}v1h${x - end}z`;
+      x = end;
+    }
+  }
+  return Object.entries(paths).map(([ink, d]) => ({
+    d,
+    fill: ink === 'outline' ? INKS.k : INKS[ink],
+  }));
+}
+---
+
+<svg class="critter-art" width="0" height="0" aria-hidden="true">
+  {
+    critters.map((critter) => (
+      <symbol id={`critter-${critter.id}`} viewBox={`0 0 ${SIZE} ${SIZE}`}>
+        {draw(critter.pixels).map((path) => (
+          <path d={path.d} fill={path.fill} />
+        ))}
+      </symbol>
+    ))
+  }
+</svg>
+
+<style>
+  .critter-art {
+    position: absolute;
+  }
+</style>

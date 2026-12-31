@@ -7,8 +7,8 @@ Cloudflare Workers that power the dynamic features of the site.
 | Worker | Description |
 | ------ | ----------- |
 | [spotify](./spotify/) | Fetches currently playing track from Spotify |
-| [visitors](./visitors/) | Counts visits and remembers where the last visitor came from (the line in the clouds) |
-| [markdown](./markdown/) | The site's edge, in front of its pages: Markdown copies for AI agents, Link headers, 301s for the old addresses, and the security headers |
+| [visitors](./visitors/) | Counts visits and remembers where the last visitor came from (the line in the clouds), and holds the list of who is on the site now |
+| [markdown](./markdown/) | The site's edge, in front of its pages: Markdown copies for AI agents, Link headers, 301s for the old addresses, the security headers, and the bots on the live list |
 
 ## Deployment
 
@@ -60,6 +60,26 @@ To stop counting your own visits, open the site once in each of your browsers wi
 (it then only reads the count). `?me=off` counts that browser again. The dev
 server never counts; to try the counter locally, run the worker with `wrangler dev
 --local` and start the site with `PUBLIC_VISITORS_URL=http://localhost:8787 pnpm dev`.
+
+#### Who is on the site now
+
+The same worker holds the live list (`live.js`, a second Durable Object), which the row of faces
+shows (`src/components/LiveVisitors.astro`):
+
+- **People** tell it themselves: a page that is showing posts to `/live/here` every 15 seconds
+  (`src/lib/live.ts`) and gets everyone else back. They drop off when they leave, or 45 seconds
+  after the last post. They are kept in memory only.
+- **Bots** seldom run scripts, so the Markdown worker tells it about them, straight to the
+  Durable Object: there is no public address that adds one. The last request of each stays for
+  half an hour. The names are in `serverless/markdown/bots.js`, from the User-Agent, which is
+  easy to fake. A bot that Cloudflare blocks never gets to the worker, so it never shows.
+
+A browser marked with `?me` reads the list and is never on it.
+
+**Deploy this worker before the Markdown one**, which is bound to its `Live` class.
+
+To try it locally, run this worker (`wrangler dev --local`) and start the site with
+`PUBLIC_VISITORS_URL`, as above.
 
 ### Markdown Worker (the site's edge)
 
