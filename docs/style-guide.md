@@ -175,6 +175,17 @@ Every few seconds it ducks and another comes up. Pointed at, tapped or focused, 
 a joke about me, from what's on the site, in a tooltip: 13px text, the popover colour,
 radius 8px.
 
+### Live visitors
+
+A row of 30px round faces, 22px apart, so they overlap (`LiveVisitors`): at the left of the
+homepage's top row, at the right end of the top bar elsewhere. People come first, each a critter;
+then bots, each its maker's logo in its own colour, or the robot critter. Three show, then "+N",
+which opens the rest beside them (300ms, 22ms apart); the row scrolls sideways and fades at an end
+that has more. Pointed at, a face's picture grows to 1.24 inside its disc (220ms, a small
+overshoot) and a card shows under it, its point on the face: 13px text, the popover colour,
+radius 8px, a 1px inner edge. A click opens the page they're on; with a finger, the second tap
+does. Flags of their countries rise from the row and fade. With less motion, none of it moves.
+
 ### Skip link
 
 Fixed in the top-left corner, off screen until focused, then it slides in: foreground

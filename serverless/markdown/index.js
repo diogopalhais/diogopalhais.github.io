@@ -12,10 +12,13 @@
  * - The old addresses (src/data/redirects.mjs) answered with a real 301, where GitHub Pages
  *   can only serve a page that forwards the browser.
  * - Security headers on every page: a content security policy and its friends.
+ * - The bots and agents that ask for a page (bots.js), told to the live list of who is on the
+ *   site (serverless/visitors/live.js). People tell it themselves, from the page.
  *
  * Any failure here sends the request on to the site as if there were no worker.
  */
 import { redirects } from '../../src/data/redirects.mjs';
+import { botOf } from './bots.js';
 
 /**
  * What a page may load and do. Its own files, plus: the APIs the homepage reads (the weather,
@@ -107,44 +110,61 @@ function marked(response, copy) {
   return page;
 }
 
+/** Puts a bot that got a page on the live list. Never in the way of the page itself */
+async function tellLive(request, url, response, env) {
+  try {
+    if (!env.LIVE || request.method !== 'GET' || ![200, 304].includes(response.status)) return;
+    const bot = botOf(request.headers);
+    if (!bot) return;
+    const live = env.LIVE.get(env.LIVE.idFromName('site'));
+    const place = { city: request.cf?.city ?? null, country: request.cf?.country ?? null };
+    await live.fetch('https://live/bot', { method: 'POST', body: JSON.stringify({ ...bot, page: url.pathname.slice(0, 80), ...place }) });
+  } catch {}
+}
+
 export default {
-  async fetch(request, _env, ctx) {
+  async fetch(request, env, ctx) {
     ctx.passThroughOnException();
-
-    const url = new URL(request.url);
-    const target = redirectOf(url.pathname);
-    if (target !== null) {
-      const headers = new Headers({ location: new URL(target, url).toString(), 'x-redirect-by': 'diogopalhais.xyz edge worker' });
-      secure(headers);
-      return new Response(null, { status: 301, headers });
-    }
-
-    const path = copyOf(url.pathname);
-    const read = request.method === 'GET' || request.method === 'HEAD';
-    if (!read || !path || !wantsMarkdown(request.headers.get('accept'))) {
-      const page = await fetch(request);
-      const html = (page.headers.get('content-type') ?? '').startsWith('text/html');
-      return html && path ? marked(page, path) : page;
-    }
-
-    // (A request to this site from here goes to GitHub Pages, not through this worker again)
-    const copy = await fetch(new URL(path, url), { method: 'GET' });
-    if (!copy.ok) return marked(await fetch(request), path);
-
-    const markdown = await copy.text();
-    const headers = new Headers({
-      'content-type': 'text/markdown; charset=utf-8',
-      vary: 'Accept',
-      // A rough count (about four characters a token), for an agent deciding what to read
-      'x-markdown-tokens': String(Math.ceil(markdown.length / 4)),
-      // (the copy's other form is the page itself)
-      link: [`<${url.pathname}>; rel="alternate"; type="text/html"`, LLMS, SITEMAP].join(', '),
-    });
-    for (const name of ['cache-control', 'expires', 'last-modified']) {
-      const value = copy.headers.get(name);
-      if (value) headers.set(name, value);
-    }
-    secure(headers);
-    return new Response(request.method === 'HEAD' ? null : markdown, { headers });
+    const response = await answer(request);
+    ctx.waitUntil(tellLive(request, new URL(request.url), response, env));
+    return response;
   },
 };
+
+async function answer(request) {
+  const url = new URL(request.url);
+  const target = redirectOf(url.pathname);
+  if (target !== null) {
+    const headers = new Headers({ location: new URL(target, url).toString(), 'x-redirect-by': 'diogopalhais.xyz edge worker' });
+    secure(headers);
+    return new Response(null, { status: 301, headers });
+  }
+
+  const path = copyOf(url.pathname);
+  const read = request.method === 'GET' || request.method === 'HEAD';
+  if (!read || !path || !wantsMarkdown(request.headers.get('accept'))) {
+    const page = await fetch(request);
+    const html = (page.headers.get('content-type') ?? '').startsWith('text/html');
+    return html && path ? marked(page, path) : page;
+  }
+
+  // (A request to this site from here goes to GitHub Pages, not through this worker again)
+  const copy = await fetch(new URL(path, url), { method: 'GET' });
+  if (!copy.ok) return marked(await fetch(request), path);
+
+  const markdown = await copy.text();
+  const headers = new Headers({
+    'content-type': 'text/markdown; charset=utf-8',
+    vary: 'Accept',
+    // A rough count (about four characters a token), for an agent deciding what to read
+    'x-markdown-tokens': String(Math.ceil(markdown.length / 4)),
+    // (the copy's other form is the page itself)
+    link: [`<${url.pathname}>; rel="alternate"; type="text/html"`, LLMS, SITEMAP].join(', '),
+  });
+  for (const name of ['cache-control', 'expires', 'last-modified']) {
+    const value = copy.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  secure(headers);
+  return new Response(request.method === 'HEAD' ? null : markdown, { headers });
+}

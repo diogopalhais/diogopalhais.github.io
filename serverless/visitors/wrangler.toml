@@ -12,6 +12,16 @@ ALLOWED_ORIGINS = "https://diogopalhais.xyz,https://diogopalhais.github.io"
 name = "COUNTER"
 class_name = "VisitorCounter"
 
+# Another holds who is on the site right now (live.js); the site's edge worker writes the bots
+# to it (serverless/markdown), so deploy this worker before that one
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "Live"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["VisitorCounter"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Live"]

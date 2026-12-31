@@ -12,6 +12,9 @@ routes = [
   { pattern = "diogopalhais.xyz/work*", zone_name = "diogopalhais.xyz" },
   { pattern = "diogopalhais.xyz/colophon*", zone_name = "diogopalhais.xyz" },
   { pattern = "diogopalhais.xyz/sandbox*", zone_name = "diogopalhais.xyz" },
+  # What bots and agents read, so they show on the live list (serverless/visitors/live.js)
+  { pattern = "diogopalhais.xyz/llms.txt", zone_name = "diogopalhais.xyz" },
+  { pattern = "diogopalhais.xyz/sitemap*", zone_name = "diogopalhais.xyz" },
   # The old addresses, answered with a 301 (src/data/redirects.mjs: keep the two in step)
   { pattern = "diogopalhais.xyz/now*", zone_name = "diogopalhais.xyz" },
   { pattern = "diogopalhais.xyz/stuff*", zone_name = "diogopalhais.xyz" },
@@ -20,3 +23,9 @@ routes = [
   { pattern = "diogopalhais.xyz/whoami*", zone_name = "diogopalhais.xyz" },
   { pattern = "diogopalhais.xyz/uses*", zone_name = "diogopalhais.xyz" },
 ]
+
+# The live list of who is on the site, in the visitors worker (deploy that one first)
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "Live"
+script_name = "visitors"

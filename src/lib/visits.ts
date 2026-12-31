@@ -11,7 +11,7 @@
  * BaseLayout calls visit() on every page; the homepage shows the answer (data-visits).
  */
 
-const WORKER = import.meta.env.PUBLIC_VISITORS_URL ?? 'https://visitors.palhais-diogo.workers.dev';
+export const WORKER = import.meta.env.PUBLIC_VISITORS_URL ?? 'https://visitors.palhais-diogo.workers.dev';
 const ME = 'visits:me';
 const COUNTED = 'visits:counted';
 
@@ -43,6 +43,9 @@ function claim() {
   const query = params.toString();
   history.replaceState(history.state, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`);
 }
+
+/** Whether this browser is mine (see the top) */
+export const isMine = () => read(localStorage, ME) === '1';
 
 let answer: Promise<Visits | null> | null = null;
 

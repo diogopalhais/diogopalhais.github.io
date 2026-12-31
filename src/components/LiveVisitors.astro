@@ -1,0 +1,773 @@
+---
+/**
+ * Who else is on the site right now (lib/live.ts): a row of small round faces that overlap,
+ * people first, then the bots and agents. Three show, then "+N", which opens the rest beside
+ * them: the row scrolls sideways when there are more than fit, and "−" closes it. Each face
+ * grows a little when pointed at, says who it is in a card under it, and opens the page
+ * they're on. Small flags of the places they're in rise from the row. Nothing shows until
+ * there is someone.
+ *
+ * A person's face is one of the critters (CritterArt), with a name made up from it; a bot's is
+ * its maker's logo, or the robot when there's none. The idea, and how it moves, are from
+ * matthewtrent.me.
+ */
+import { critters } from '@/data/critters';
+import { logoFor } from '@/data/brands';
+
+/** Whose logo each bot wears, by its key in serverless/markdown/bots.js */
+const LOGOS: Record<string, string> = {
+  chatgpt: 'openai',
+  'oai-search': 'openai',
+  gptbot: 'openai',
+  claude: 'claude',
+  'claude-search': 'claude',
+  claudebot: 'claude',
+  perplexity: 'perplexity',
+  'perplexity-user': 'perplexity',
+  mistral: 'mistralai',
+  gemini: 'gemini',
+  'meta-ai': 'meta',
+  bytespider: 'bytedance',
+  amazonbot: 'amazon',
+  googlebot: 'google',
+  bingbot: 'bing',
+  duckduckbot: 'duckduckgo',
+  applebot: 'apple',
+  baiduspider: 'baidu',
+  facebook: 'facebook',
+  whatsapp: 'whatsapp',
+  x: 'x',
+  linkedin: 'linkedin',
+  slack: 'slack',
+  discord: 'discord',
+  telegram: 'telegram',
+  reddit: 'reddit',
+  pinterest: 'pinterest',
+  mastodon: 'mastodon',
+  bluesky: 'bluesky',
+  archive: 'internetarchive',
+  semrush: 'semrush',
+  lighthouse: 'lighthouse',
+  headless: 'googlechrome',
+};
+
+const logos = [...new Set(Object.values(LOGOS))].flatMap((key) => {
+  const logo = logoFor(key);
+  return logo?.kind === 'svg' ? [{ key, ...logo }] : [];
+});
+const drawn = new Set(logos.map(({ key }) => key));
+const marks = Object.fromEntries(Object.entries(LOGOS).filter(([, key]) => drawn.has(key)));
+// (the robot is for bots)
+const faces = critters.map(({ id }) => id).filter((id) => id !== 'robot');
+---
+
+<div class="live" data-live data-marks={JSON.stringify(marks)} data-faces={JSON.stringify(faces)} role="group" hidden>
+  <svg width="0" height="0" class="live__logos" aria-hidden="true">
+    {
+      logos.map(({ key, path, color }) => (
+        <symbol id={`mark-${key}`} viewBox="0 0 24 24">
+          <path d={path} fill="currentColor" style={`color: ${color}`} />
+        </symbol>
+      ))
+    }
+    <symbol id="mark-eye" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"></path>
+        <circle cx="12" cy="12" r="3"></circle>
+      </g>
+    </symbol>
+  </svg>
+  <span class="live__flags" aria-hidden="true"></span>
+  <ul class="live__row"></ul>
+  <button type="button" class="live__more" aria-expanded="false" hidden></button>
+  <div class="live__card" role="tooltip"></div>
+</div>
+
+<style is:global>
+  @property --live-start {
+    syntax: '<number>';
+    inherits: false;
+    initial-value: 0;
+  }
+
+  @property --live-end {
+    syntax: '<number>';
+    inherits: false;
+    initial-value: 0;
+  }
+
+  /* It takes the room its line has left, so an open row scrolls instead of growing the line */
+  .live {
+    --face: 30px;
+    --step: 22px;
+    --back-out: cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    align-items: center;
+    font-size: 13px;
+    line-height: 19px;
+    color: var(--color-muted-foreground);
+  }
+
+  .live[hidden] {
+    display: none;
+  }
+
+  .topbar .live {
+    justify-content: flex-end;
+  }
+
+  .live__logos {
+    position: absolute;
+  }
+
+  /* (the padding makes each face 44px to press, and gives its focus ring room) */
+  .live__row {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    min-width: 0;
+    flex: 0 1 auto;
+    padding: 7px 0;
+    margin: -7px 0 -7px -2px;
+    list-style: none;
+  }
+
+  /* Open: it scrolls sideways, and fades at an end that has more */
+  .live__row[data-open] {
+    --fade: calc(var(--face) * 1.5);
+    overflow: auto hidden;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 calc(var(--fade) * var(--live-start)),
+      #000 calc(100% - var(--fade) * var(--live-end)),
+      transparent 100%
+    );
+    transition:
+      --live-start 220ms var(--ease-out),
+      --live-end 220ms var(--ease-out);
+  }
+
+  .live__row[data-open]::-webkit-scrollbar {
+    display: none;
+  }
+
+  .live__row[data-before] {
+    --live-start: 1;
+  }
+
+  .live__row[data-after] {
+    --live-end: 1;
+  }
+
+  .live__item {
+    position: relative;
+    width: var(--face);
+    height: var(--face);
+    flex: none;
+  }
+
+  .live__item + .live__item {
+    margin-inline-start: calc(var(--step) - var(--face));
+  }
+
+  .live__face {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+
+  /* What answers the pointer: the part of a face the next one doesn't cover */
+  .live__face::after {
+    content: '';
+    position: absolute;
+    inset: -7px calc((var(--face) - var(--step)) / 2);
+  }
+
+  .live__face:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 1px;
+  }
+
+  .live__disc {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    place-items: center;
+    border: 2px solid var(--sky);
+    border-radius: 50%;
+    background: var(--color-card-hover);
+    color: var(--color-foreground);
+    pointer-events: none;
+  }
+
+  .live__disc svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+    transition: scale 220ms var(--back-out);
+  }
+
+  .live__disc svg.live__critter {
+    width: 21px;
+    height: 21px;
+  }
+
+  .live__more {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    min-width: 16px;
+    margin-inline-start: 6px;
+    text-align: start;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    user-select: none;
+    transition:
+      scale 220ms var(--back-out),
+      color 220ms var(--ease-out);
+  }
+
+  .live__more[hidden] {
+    display: none;
+  }
+
+  .live__more::before {
+    content: '';
+    position: absolute;
+    inset: 50% -14px auto -6px;
+    height: 44px;
+    translate: 0 -50%;
+  }
+
+  .topbar .live__more::before {
+    right: -6px;
+  }
+
+  .live__more:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  .live__item:has(:focus-visible) .live__disc svg {
+    scale: 1.24;
+  }
+
+  .live__more:focus-visible {
+    scale: 1.18;
+    color: var(--color-foreground);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .live__item:hover .live__disc svg {
+      scale: 1.24;
+    }
+
+    .live__more:hover {
+      scale: 1.18;
+      color: var(--color-foreground);
+    }
+  }
+
+  /* ---------- The card, under the face it's about, its point at the face's middle ---------- */
+  .live__card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: max-content;
+    max-width: min(288px, calc(100vw - 24px));
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: var(--color-popover);
+    box-shadow:
+      inset 0 0 0 1px var(--color-border),
+      0 8px 24px rgb(0 0 0 / 0.35);
+    transform-origin: var(--point, 50%) 0;
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 120ms var(--ease-out),
+      visibility 120ms;
+  }
+
+  .live__card[data-shown] {
+    visibility: visible;
+    opacity: 1;
+    transition: none;
+  }
+
+  .live__card::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: var(--point, 50%);
+    width: 9px;
+    height: 9px;
+    border: solid var(--color-border);
+    border-width: 1px 0 0 1px;
+    border-top-left-radius: 2px;
+    background: var(--color-popover);
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+    translate: -50% 0;
+    rotate: 45deg;
+  }
+
+  .live__card p {
+    margin: 0;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  .live__card p + p {
+    margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .live__card b {
+    font-weight: 400;
+    color: var(--color-foreground);
+  }
+
+  .live__card svg {
+    display: inline;
+    width: 12px;
+    height: 12px;
+    margin-inline-end: 5px;
+    vertical-align: -0.1em;
+    color: var(--color-foreground);
+  }
+
+  /* ---------- Where they're from: small flags that rise from the row and fade ---------- */
+  .live__flags {
+    position: absolute;
+    inset: 0 auto auto 0;
+    z-index: 2;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+
+  .live__flag {
+    position: absolute;
+    padding: 2px 3px;
+    border-radius: 4px;
+    background: var(--color-popover);
+    box-shadow:
+      inset 0 0 0 1px var(--color-border),
+      0 3px 8px rgb(0 0 0 / 0.25);
+    font-size: 11px;
+    line-height: 1;
+    user-select: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live__disc svg,
+    .live__more {
+      scale: 1 !important;
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import { everyone, LIVE_EVENT, type Bot, type Person } from '@lib/live';
+
+  /** How many faces the closed row shows */
+  const FEW = 3;
+  const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+  const DOING: Record<string, string> = {
+    reader: 'reading for someone',
+    'ai-search': 'indexing for AI search',
+    'ai-training': 'crawling for AI training',
+    search: 'crawling for search',
+    preview: 'previewing a link',
+    seo: 'auditing',
+    monitor: 'checking in',
+    archive: 'archiving',
+    headless: 'browsing with no screen',
+    script: 'fetching',
+    other: 'crawling',
+  };
+  const MOODS = ['Bold', 'Brave', 'Calm', 'Clever', 'Curious', 'Dapper', 'Eager', 'Gentle', 'Happy', 'Jolly', 'Keen', 'Lucky', 'Mellow', 'Noble', 'Plucky', 'Quiet', 'Rapid', 'Sleepy', 'Sunny', 'Witty'];
+
+  type One = { key: string } & ({ kind: 'person'; who: Person } | { kind: 'bot'; who: Bot });
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const countries = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
+
+  const flagOf = (country: string | null) => (country && /^[A-Z]{2}$/.test(country) ? String.fromCodePoint(...[...country].map((letter) => 0x1f1a5 + letter.charCodeAt(0))) : null);
+
+  /** "Porto, Portugal 🇵🇹" */
+  function placeOf({ city, country }: Person | Bot) {
+    const flag = flagOf(country);
+    if (!country || !flag) return city;
+    let name = country;
+    try {
+      name = countries?.of(country) ?? country;
+    } catch {}
+    // (Singapore, Singapore)
+    return `${city && city !== name ? `${city}, ` : ''}${name}\u00a0${flag}`;
+  }
+
+  /** "/work/seen", with no slash at its end */
+  const pathOf = ({ page }: Person | Bot) => page && (page.replace(/\/$/, '') || '/');
+
+  const agoOf = (seconds: number) => (seconds < 5 ? 'just now' : seconds < 60 ? `${seconds}s ago` : seconds < 3600 ? `${Math.floor(seconds / 60)}m ago` : `${Math.floor(seconds / 3600)}h ago`);
+
+  function element<K extends keyof HTMLElementTagNameMap>(tag: K, name = '', ...inside: (Node | string)[]) {
+    const made = document.createElement(tag);
+    if (name) made.className = name;
+    made.append(...inside);
+    return made;
+  }
+
+  function picture(id: string, name = '') {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    if (name) svg.setAttribute('class', name);
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', `#${id}`);
+    svg.append(use);
+    return svg;
+  }
+
+  function show(live: HTMLElement) {
+    const row = live.querySelector<HTMLElement>('.live__row')!;
+    const more = live.querySelector<HTMLButtonElement>('.live__more')!;
+    const card = live.querySelector<HTMLElement>('.live__card')!;
+    const flags = live.querySelector<HTMLElement>('.live__flags')!;
+    const marks: Record<string, string> = JSON.parse(live.dataset.marks!);
+    const faces: string[] = JSON.parse(live.dataset.faces!);
+    const until = new AbortController();
+    const { signal } = until;
+
+    let all: One[] = [];
+    let heard = Date.now();
+    let open = false;
+    const items = new Map<string, HTMLLIElement>();
+
+    // ---------- What's said of one ----------
+    // A person's drawing and name, always the same for the same face
+    const drawing = (person: Person) => faces[parseInt(person.face.slice(0, 4), 16) % faces.length];
+    const nameOf = (person: Person) => `${MOODS[parseInt(person.face.slice(4, 8), 16) % MOODS.length]} ${drawing(person)}`;
+
+    /** "Lucky dragon using macOS on desktop in Chrome from Porto, Portugal on /work via google.com." */
+    const sentence = (one: One) => {
+      const words: (Node | string)[] = [];
+      const say = (before: string, what: string | null, after = '') => what && words.push(before, element('b', '', what), after);
+      if (one.kind === 'person') {
+        const { who } = one;
+        say('', nameOf(who), who.visits > 1 ? ` (${who.visits}x repeat visitor)` : '');
+        say(' using ', who.system);
+        say(' on ', who.device);
+        say(' in ', who.browser);
+        say(' from ', placeOf(who));
+        say(' on ', pathOf(who));
+        if (who.from) say(' via ', who.from);
+        else words.push(' via a direct link');
+      } else {
+        const { who } = one;
+        say('', who.name, who.operator ? ` (${who.operator}) ` : ' ');
+        words.push(DOING[who.kind] ?? DOING.other);
+        say(' on ', pathOf(who));
+        say(' from ', placeOf(who));
+      }
+      return element('p', '', ...words, '.');
+    };
+    const seen = (one: One) => element('p', '', picture('mark-eye'), element('b', '', 'Pageview'), ` (${agoOf(one.who.ago + Math.round((Date.now() - heard) / 1000))}).`);
+
+    // ---------- The card ----------
+    /** What it's about: a face's item, or the button */
+    let host: HTMLElement | null = null;
+    let ticking = 0;
+    let leaving = 0;
+
+    const fill = () => {
+      const one = all.find(({ key }) => key === host?.dataset.key);
+      card.replaceChildren(...(one ? [sentence(one), seen(one)] : [element('p', '', open ? 'Show fewer visitors.' : 'See all live visitors.')]));
+    };
+
+    /** Under the middle of its host, moved in from the window's edges, the point kept on the host */
+    const place = () => {
+      if (!host) return;
+      const at = host.getBoundingClientRect();
+      const base = live.getBoundingClientRect();
+      const edge = row.getBoundingClientRect();
+      // Scrolled out of the row
+      if (host !== more && open && (at.right < edge.left + 8 || at.left > edge.right - 8)) return hide();
+      const middle = at.left + at.width / 2;
+      const width = card.offsetWidth;
+      const left = Math.max(12, Math.min(middle - width / 2, document.documentElement.clientWidth - width - 12));
+      card.style.left = `${left - base.left}px`;
+      card.style.top = `${base.height / 2 + 15 + 9}px`;
+      card.style.setProperty('--point', `${Math.max(12, Math.min(middle - left, width - 12))}px`);
+    };
+
+    function hide() {
+      clearTimeout(leaving);
+      clearInterval(ticking);
+      host = null;
+      card.removeAttribute('data-shown');
+    }
+
+    const tell = (next: HTMLElement) => {
+      clearTimeout(leaving);
+      if (host === next) return;
+      hide();
+      host = next;
+      fill();
+      place();
+      if (!host) return;
+      card.setAttribute('data-shown', '');
+      if (!still.matches) card.animate([{ opacity: 0, transform: 'translateY(-4px) scale(0.94)' }, {}], { duration: 180, easing: EASE });
+      ticking = window.setInterval(() => (fill(), place()), 1000);
+    };
+
+    const hostOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('.live__item, .live__more') : null);
+
+    // After a click on the button the faces move under a pointer that didn't: nothing is told
+    // until it does
+    let from: { x: number; y: number } | null = null;
+    live.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'touch') return;
+      if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) < 4) return;
+      from = null;
+      const next = hostOf(event.target);
+      if (next) tell(next);
+      else if (host) {
+        clearTimeout(leaving);
+        leaving = window.setTimeout(hide, 40);
+      }
+    });
+    live.addEventListener('pointerleave', (event) => {
+      if (event.pointerType === 'touch') return;
+      clearTimeout(leaving);
+      leaving = window.setTimeout(hide, 40);
+    });
+    live.addEventListener('focusin', (event) => {
+      const next = hostOf(event.target);
+      if (next && (event.target as Element).matches(':focus-visible')) tell(next);
+    });
+    live.addEventListener('focusout', hide);
+    document.addEventListener('keydown', (event) => event.key === 'Escape' && hide(), { signal });
+
+    // With a finger, the first tap on a face shows its card and the second opens its page
+    let touch = false;
+    let told: HTMLElement | null = null;
+    document.addEventListener(
+      'pointerdown',
+      (event) => {
+        touch = event.pointerType === 'touch';
+        told = host;
+        if (touch && !live.contains(event.target as Node)) hide();
+      },
+      { signal, capture: true, passive: true }
+    );
+    row.addEventListener('click', (event) => {
+      const next = hostOf(event.target);
+      if (!touch || !next || !event.detail || told === next) return;
+      event.preventDefault();
+      tell(next);
+    });
+
+    // ---------- The row ----------
+    const make = (one: One) => {
+      const mark = one.kind === 'bot' && marks[one.who.key];
+      const image = mark ? picture(`mark-${mark}`) : picture(`critter-${one.kind === 'person' ? drawing(one.who) : 'robot'}`, 'live__critter');
+      const link = element('a', 'live__face', element('span', 'live__disc', image));
+      link.target = '_blank';
+      link.rel = 'noopener';
+      const item = element('li', 'live__item', link);
+      item.dataset.key = one.key;
+      return item;
+    };
+
+    /** The ends of an open row that have more fade. (Not from scrollWidth, which counts how far
+        the faces reach as they come in) */
+    const edges = () => {
+      const last = row.lastElementChild as HTMLElement | null;
+      const rest = last ? last.offsetLeft + last.offsetWidth - row.clientWidth : 0;
+      row.toggleAttribute('data-before', open && row.scrollLeft > 1);
+      row.toggleAttribute('data-after', open && rest - row.scrollLeft > 1);
+    };
+
+    let first = true;
+    const draw = (toggled = false) => {
+      live.hidden = !all.length;
+      if (all.length <= FEW) open = false;
+      const shown = open ? all : all.slice(0, FEW);
+      const keys = new Set(shown.map(({ key }) => key));
+      const moves = !still.matches && !live.hidden;
+      const before = new Map([...items.values(), more].map((node) => [node, node.getBoundingClientRect()]));
+      const base = live.getBoundingClientRect();
+
+      // Gone: each shrinks where it was
+      for (const [key, item] of items) {
+        if (keys.has(key)) continue;
+        const { left, top } = before.get(item)!;
+        const ghostly = moves && left < base.right && left > base.left - 30;
+        items.delete(key);
+        if (host === item) hide();
+        item.remove();
+        if (!ghostly) continue;
+        const ghost = item.cloneNode(true) as HTMLElement;
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.inert = true;
+        ghost.className = 'live__item live__ghost';
+        Object.assign(ghost.style, { position: 'absolute', margin: '0', listStyle: 'none', left: `${left - base.left}px`, top: `${top - base.top}px` });
+        live.append(ghost);
+        ghost.animate([{}, { opacity: 0, scale: 0.55 }], { duration: 180, easing: EASE, fill: 'forwards' }).finished.finally(() => ghost.remove());
+      }
+
+      if (!open) row.scrollLeft = 0;
+      row.toggleAttribute('data-open', open);
+      const fresh: HTMLElement[] = [];
+      shown.forEach((one, index) => {
+        let item = items.get(one.key);
+        if (!item) {
+          items.set(one.key, (item = make(one)));
+          fresh.push(item);
+        }
+        const link = item.firstElementChild as HTMLAnchorElement;
+        if (one.who.page) link.href = one.who.page;
+        else link.removeAttribute('href');
+        link.setAttribute('aria-label', sentence(one).textContent!);
+        if (row.children[index] !== item) row.insertBefore(item, row.children[index] ?? null);
+      });
+      more.hidden = all.length <= FEW;
+      more.textContent = open ? '−' : `+${all.length - FEW}`;
+      more.setAttribute('aria-expanded', String(open));
+      more.setAttribute('aria-label', open ? 'Show fewer visitors' : `See all live visitors, ${all.length - FEW} more`);
+      live.setAttribute('aria-label', `${all.length} live ${all.length === 1 ? 'visitor' : 'visitors'} on site`);
+      edges();
+
+      if (moves) {
+        // The ones that stay slide to their new places
+        for (const [node, { left, width }] of before) {
+          if (!node.isConnected || !width) continue;
+          const by = left - node.getBoundingClientRect().left;
+          if (Math.abs(by) > 1) node.animate([{ translate: `${by}px 0` }, { translate: '0 0' }], { duration: 300, easing: EASE });
+        }
+        // The new ones roll in on arrival, and pop in one after the other as the row opens
+        fresh.forEach((item, index) => {
+          const near = Math.min(index, 5);
+          const start = toggled ? { transform: 'translateX(14px) scale(0.4)', opacity: 0 } : { transform: `translateX(${56 + near * 18}px) rotate(${-18 - near * 4}deg) scale(0)`, opacity: 1 };
+          item.animate([start, { transform: 'none', opacity: 1 }], {
+            duration: toggled ? 300 : 900,
+            delay: toggled ? Math.min(index * 22, 320) : index * 55,
+            easing: EASE,
+            fill: 'backwards',
+          });
+        });
+        if (first && !more.hidden) more.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 400, fill: 'backwards' });
+      }
+      first = first && live.hidden;
+      if (host) {
+        fill();
+        place();
+      }
+    };
+
+    const update = () => {
+      heard = Date.now();
+      const now = [
+        ...everyone.people.map((who): One => ({ kind: 'person', key: `person-${who.face}`, who })),
+        ...everyone.bots.map((who): One => ({ kind: 'bot', key: `bot-${who.key}`, who })),
+      ];
+      // People, then bots; each keeps its place while it's here, and the new ones come after
+      const was = new Map(all.map(({ key }, index) => [key, index]));
+      const rank = ({ kind, key }: One) => (kind === 'bot' ? 1e6 : 0) + (was.get(key) ?? 1e5);
+      all = now.sort((a, b) => rank(a) - rank(b));
+      draw();
+    };
+
+    more.addEventListener('click', (event) => {
+      hide();
+      from = event.detail ? { x: event.clientX, y: event.clientY } : null;
+      open = !open;
+      draw(true);
+      if (!event.detail) tell(more);
+    });
+
+    row.addEventListener('scroll', () => (edges(), place()), { passive: true });
+    // A mouse's wheel, which only goes up and down, moves it too
+    row.addEventListener(
+      'wheel',
+      (event) => {
+        if (!open || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+        const at = row.scrollLeft;
+        row.scrollLeft += event.deltaY;
+        if (row.scrollLeft !== at) event.preventDefault();
+      },
+      { passive: false }
+    );
+    const sized = new ResizeObserver(() => (edges(), place()));
+    sized.observe(row);
+
+    // ---------- The flags ----------
+    let turn = 0;
+    const between = (low: number, high: number) => low + Math.random() * (high - low);
+    const flying = window.setInterval(() => {
+      if (document.hidden || live.hidden || still.matches || !live.checkVisibility({ opacityProperty: true })) return;
+      const places = [...new Set(all.map(({ who }) => flagOf(who.country)).filter((flag) => flag !== null))];
+      if (!places.length) return;
+      const base = live.getBoundingClientRect();
+      const { left, width } = row.getBoundingClientRect();
+      const inset = Math.min(10, width * 0.15);
+      const flag = element('span', 'live__flag', places[turn++ % places.length]);
+      flag.style.left = `${left - base.left + between(inset, width - inset)}px`;
+      flag.style.top = `${base.height / 2 + between(-2, 6)}px`;
+      flags.append(flag);
+      // To the top of the page, as fast for each, gone by the time it's there
+      const rise = Math.max(32, base.top + scrollY + base.height / 2 - 6);
+      const from = 'translate(-50%, -50%)';
+      flag
+        .animate(
+          [
+            { transform: `${from} translateY(4px) scale(0.6)`, opacity: 1 },
+            { opacity: 1, offset: 0.55 },
+            { transform: `${from} translate(${between(-8, 8)}px, ${-rise}px) rotate(${between(-14, 14)}deg)`, opacity: 0 },
+          ],
+          { duration: Math.max(1600, (rise / between(19, 28)) * 1000), easing: 'ease-out', fill: 'forwards' }
+        )
+        .finished.finally(() => flag.remove());
+    }, 760);
+
+    update();
+    document.addEventListener(LIVE_EVENT, update, { signal });
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        until.abort();
+        sized.disconnect();
+        clearInterval(flying);
+        hide();
+      },
+      { once: true }
+    );
+  }
+
+  function showAll() {
+    document.querySelectorAll<HTMLElement>('[data-live]:not([data-bound])').forEach((live) => {
+      live.dataset.bound = 'true';
+      show(live);
+    });
+  }
+  showAll();
+  document.addEventListener('astro:page-load', showAll);
+</script>

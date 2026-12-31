@@ -107,7 +107,9 @@ The homepage shows what I'm listening to on Spotify, and how many have visited a
 
 For AI agents, every page also has a Markdown copy: the build writes an `index.md` beside each page (`scripts/markdown-copies.mjs`), and the `markdown` worker serves it to any request that asks for `Accept: text/markdown`. Browsers still get the HTML. The same build writes `/llms.txt`, an index of the pages for agents. The worker also sends the security headers and answers the old addresses (`src/data/redirects.mjs`) with a 301; see [`serverless/README.md`](../serverless/README.md).
 
-My own visits aren't counted: open the site once with `?me` in each of my browsers (`?me=off` undoes it). The dev server never counts.
+The row of faces at the top of every page (`LiveVisitors`) shows who else is on the site, people and bots apart. People tell the `visitors` worker themselves while their tab is showing (`src/lib/live.ts`); bots are seen by the `markdown` worker as they ask for a page (`serverless/markdown/bots.js`).
+
+My own visits aren't counted, and I'm not on that list: open the site once with `?me` in each of my browsers (`?me=off` undoes it). The dev server never counts, and only reads the list when `PUBLIC_VISITORS_URL` points it at a local worker.
 
 ## Deployment
 

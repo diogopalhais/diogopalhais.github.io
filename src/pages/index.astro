@@ -15,6 +15,7 @@ import GrainSky from '@components/GrainSky.astro';
 import NowPlaying from '@components/NowPlaying.jsx';
 import BubbleButton from '@components/BubbleButton';
 import Critter from '@components/Critter.astro';
+import LiveVisitors from '@components/LiveVisitors.astro';
 import Scrapbook from '@components/scrapbook/Scrapbook.jsx';
 import { scrapbookVolume } from '@/data/scrapbook-volume';
 import scrapbookShapes from '@/data/scrapbook-images.json';
@@ -108,6 +109,9 @@ const structuredData = {
             }
           </div>
 
+          <!-- Who else is on the site, at the left -->
+          <LiveVisitors />
+
           <!-- Where I am: Porto's weather now as an icon (a pin until it's known) and its
                time, a small squiggle, then the place (the script below fills them); under it,
                only while something plays, what I'm listening to -->
@@ -124,7 +128,7 @@ const structuredData = {
             <svg class="here__doodle" viewBox="0 0 16 8" aria-hidden="true">
               <path d="M1.5 4.6c1.6-2.4 3-2.5 4.3-.6s2.6 2 4 .1 2.9-2.2 4.7.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
             </svg>
-            <span class="here__place">Porto, Portugal</span>
+            <span class="here__place">Porto<span class="here__country">, Portugal</span></span>
           </p>
           <div class="where__playing">
             <NowPlaying client:idle />
@@ -304,6 +308,8 @@ const structuredData = {
   .hero__inner {
     display: grid;
     min-height: 100svh;
+    /* (no wider than the screen, whatever is in it: the open row of visitors scrolls) */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
     gap: 32px;
     padding: 16px 20px 120px;
@@ -353,6 +359,14 @@ const structuredData = {
     position: absolute;
     top: calc(100% + 6px);
     right: 0;
+  }
+
+  /* On a phone, with others on the site, the line gives them room: the squiggle and the
+     country go */
+  @media (width < 480px) {
+    :global(.hero__top:has(.live:not([hidden])) :is(.here__doodle, .here__country)) {
+      display: none;
+    }
   }
 
   .here {
@@ -837,6 +851,11 @@ const structuredData = {
 
     .hero__top {
       min-height: 40px;
+    }
+
+    /* No room for Back, the visitors and the place on one line */
+    .hero__top:has(.hero__back:not([hidden])) :global(.live) {
+      display: none;
     }
 
     .here {
