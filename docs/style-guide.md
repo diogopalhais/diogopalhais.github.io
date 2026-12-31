@@ -183,8 +183,8 @@ each a critter; then bots, each its maker's logo in its own colour, or the robot
 which opens the rest beside them (300ms, 22ms apart); the row scrolls sideways and fades at an end
 that has more. Pointed at, a face's picture grows to 1.24 inside its disc (220ms, a small
 overshoot) and a card shows under it, its point on the face: 13px text, the popover colour,
-radius 8px, a 1px inner edge. A click opens the page they're on; with a finger, the second tap
-does. Flags of their countries rise from the row and fade. With less motion, none of it moves.
+radius 8px, a 1px inner edge. A finger taps it to show the
+card and again to hide it. Flags of their countries rise from the row and fade. With less motion, none of it moves.
 
 ### Skip link
 

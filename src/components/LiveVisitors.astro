@@ -3,8 +3,7 @@
  * Who is on the site right now (lib/live.ts): a row of small round faces that overlap, you
  * first, as the others see you, then the other people, then the bots and agents. Three show, then "+N", which opens the rest beside
  * them: the row scrolls sideways when there are more than fit, and "−" closes it. Each face
- * grows a little when pointed at, says who it is in a card under it, and opens the page
- * they're on. Small flags of the places they're in rise from the row. Nothing shows until
+ * grows a little when pointed at and says who it is in a card under it. Small flags of the places they're in rise from the row. Nothing shows until
  * the list comes in.
  *
  * A person's face is one of the critters (CritterArt), with a name made up from it; a bot's is
@@ -182,6 +181,7 @@ const faces = critters.map(({ id }) => id).filter((id) => id !== 'robot');
     width: 100%;
     height: 100%;
     border-radius: 50%;
+    cursor: default;
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
   }
@@ -568,7 +568,7 @@ const faces = critters.map(({ id }) => id).filter((id) => id !== 'robot');
     live.addEventListener('focusout', hide);
     document.addEventListener('keydown', (event) => event.key === 'Escape' && hide(), { signal });
 
-    // With a finger, the first tap on a face shows its card and the second opens its page
+    // With a finger, a tap on a face shows its card, and another puts it away
     let touch = false;
     let told: HTMLElement | null = null;
     document.addEventListener(
@@ -582,19 +582,19 @@ const faces = critters.map(({ id }) => id).filter((id) => id !== 'robot');
     );
     row.addEventListener('click', (event) => {
       const next = hostOf(event.target);
-      if (!touch || !next || !event.detail || told === next) return;
-      event.preventDefault();
-      tell(next);
+      if (!touch || !next || !event.detail) return;
+      if (told === next) hide();
+      else tell(next);
     });
 
     // ---------- The row ----------
     const make = (one: One) => {
       const mark = one.kind === 'bot' && marks[one.who.key];
       const image = mark ? picture(`mark-${mark}`) : picture(`critter-${one.kind === 'person' ? drawing(one.who) : 'robot'}`, 'live__critter');
-      const link = element('a', 'live__face', element('span', 'live__disc', image));
-      link.target = '_blank';
-      link.rel = 'noopener';
-      const item = element('li', 'live__item', link);
+      // (a button, so that the keyboard and a finger can reach its card)
+      const face = element('button', 'live__face', element('span', 'live__disc', image));
+      face.type = 'button';
+      const item = element('li', 'live__item', face);
       item.dataset.key = one.key;
       return item;
     };
@@ -645,10 +645,7 @@ const faces = critters.map(({ id }) => id).filter((id) => id !== 'robot');
           items.set(one.key, (item = make(one)));
           fresh.push(item);
         }
-        const link = item.firstElementChild as HTMLAnchorElement;
-        if (one.who.page) link.href = one.who.page;
-        else link.removeAttribute('href');
-        link.setAttribute('aria-label', sentence(one).textContent!);
+        item.firstElementChild!.setAttribute('aria-label', sentence(one).textContent!);
         if (row.children[index] !== item) row.insertBefore(item, row.children[index] ?? null);
       });
       more.hidden = all.length <= FEW;
