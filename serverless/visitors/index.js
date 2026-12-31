@@ -75,12 +75,15 @@ export default {
   },
 };
 
-/** The live list: read, or told that a person is here or gone */
+/** The live list: read, or told that a person is here or gone. With it, the asker's own place,
+    for the face that shows them themselves */
 async function liveAnswer(request, url, env) {
+  const place = { city: request.cf?.city ?? null, country: request.cf?.country ?? null };
+  const withPlace = async (list) => Response.json({ ...(await list.json()), place });
   const live = env.LIVE.get(env.LIVE.idFromName('site'));
   // (a bot that runs scripts is on the list already, told by the edge)
   const here = url.pathname === '/live/here' && !BOT.test(request.headers.get('User-Agent') ?? '');
-  if (request.method !== 'POST' || !(here || url.pathname === '/live/gone')) return live.fetch('https://live/');
+  if (request.method !== 'POST' || !(here || url.pathname === '/live/gone')) return withPlace(await live.fetch('https://live/'));
   const text = await request.text();
   if (text.length > 1000) return new Response('{}', { status: 413 });
   let said;
@@ -89,8 +92,9 @@ async function liveAnswer(request, url, env) {
   } catch {
     return new Response('{}', { status: 400 });
   }
-  const place = { city: request.cf?.city ?? null, country: request.cf?.country ?? null };
-  return live.fetch(`https://live${url.pathname.slice('/live'.length)}`, { method: 'POST', body: JSON.stringify({ ...said, ...place }) });
+  return withPlace(
+    await live.fetch(`https://live${url.pathname.slice('/live'.length)}`, { method: 'POST', body: JSON.stringify({ ...said, ...place }) })
+  );
 }
 
 /** The count and the last visitor's place, kept in one place so visits never race */

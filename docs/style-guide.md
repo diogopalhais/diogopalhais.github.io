@@ -178,8 +178,8 @@ radius 8px.
 ### Live visitors
 
 A row of 30px round faces, 22px apart, so they overlap (`LiveVisitors`): at the left of the
-homepage's top row, at the right end of the top bar elsewhere. People come first, each a critter;
-then bots, each its maker's logo in its own colour, or the robot critter. Three show, then "+N",
+homepage's top row, at the right end of the top bar elsewhere. You come first, then the other people,
+each a critter; then bots, each its maker's logo in its own colour, or the robot critter. Three show, then "+N",
 which opens the rest beside them (300ms, 22ms apart); the row scrolls sideways and fades at an end
 that has more. Pointed at, a face's picture grows to 1.24 inside its disc (220ms, a small
 overshoot) and a card shows under it, its point on the face: 13px text, the popover colour,

@@ -39,13 +39,15 @@ export interface Bot extends Seen {
 }
 
 export interface Live {
+  /** This browser, as the others see it (or would: I'm hidden from them, ?me) */
+  you: Person | null;
   people: Person[];
   bots: Bot[];
 }
 
 /** Told to the page each time the list comes in */
 export const LIVE_EVENT = 'live:list';
-export let everyone: Live = { people: [], bots: [] };
+export let everyone: Live = { you: null, people: [], bots: [] };
 
 /** The browser, system and device, as far as its User-Agent says */
 function machine() {
@@ -119,6 +121,29 @@ const page = () => location.pathname + (location.pathname === '/' && location.ha
 
 const listens = () => isMine() || navigator.webdriver || (import.meta.env.DEV && !import.meta.env.PUBLIC_VISITORS_URL);
 
+/** What the others see in place of its id, worked out as the worker does (faceOf) */
+async function faceOf(id: string) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
+  return [...new Uint8Array(hash).slice(0, 6)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+let opened = { page: '', at: 0 };
+
+async function yourself(place?: { city: string | null; country: string | null }): Promise<Person> {
+  const { id, visits, from } = whoAmI();
+  if (opened.page !== page()) opened = { page: page(), at: Date.now() };
+  return {
+    face: await faceOf(id),
+    page: opened.page,
+    ago: Math.round((Date.now() - opened.at) / 1000),
+    city: place?.city ?? null,
+    country: place?.country ?? null,
+    from: from.replace(/^www\./, '') || null,
+    visits,
+    ...machine(),
+  };
+}
+
 let timer = 0;
 let asked = 0;
 
@@ -131,9 +156,10 @@ async function ask() {
     const said = listens() ? null : JSON.stringify({ ...whoAmI(), page: page(), ...machine() });
     const response = await fetch(`${WORKER}/live${said ? '/here' : ''}`, said ? { method: 'POST', body: said } : {});
     const list = response.ok ? await response.json() : null;
+    const you = list && (await yourself(list.place));
     // (an answer that a later question overtook is old)
     if (turn === asked && Array.isArray(list?.people) && Array.isArray(list?.bots)) {
-      everyone = list;
+      everyone = { you, people: list.people, bots: list.bots };
       document.dispatchEvent(new CustomEvent(LIVE_EVENT));
     }
   } catch {}
