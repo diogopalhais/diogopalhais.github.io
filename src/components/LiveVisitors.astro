@@ -1,11 +1,11 @@
 ---
 /**
- * Who else is on the site right now (lib/live.ts): a row of small round faces that overlap,
- * people first, then the bots and agents. Three show, then "+N", which opens the rest beside
+ * Who is on the site right now (lib/live.ts): a row of small round faces that overlap, you
+ * first, as the others see you, then the other people, then the bots and agents. Three show, then "+N", which opens the rest beside
  * them: the row scrolls sideways when there are more than fit, and "−" closes it. Each face
  * grows a little when pointed at, says who it is in a card under it, and opens the page
  * they're on. Small flags of the places they're in rise from the row. Nothing shows until
- * there is someone.
+ * the list comes in.
  *
  * A person's face is one of the critters (CritterArt), with a name made up from it; a bot's is
  * its maker's logo, or the robot when there's none. The idea, and how it moves, are from
@@ -385,6 +385,7 @@ const faces = critters.map(({ id }) => id).filter((id) => id !== 'robot');
 
 <script>
   import { everyone, LIVE_EVENT, type Bot, type Person } from '@lib/live';
+  import { isMine } from '@lib/visits';
 
   /** How many faces the closed row shows */
   const FEW = 3;
@@ -405,7 +406,7 @@ const faces = critters.map(({ id }) => id).filter((id) => id !== 'robot');
   };
   const MOODS = ['Bold', 'Brave', 'Calm', 'Clever', 'Curious', 'Dapper', 'Eager', 'Gentle', 'Happy', 'Jolly', 'Keen', 'Lucky', 'Mellow', 'Noble', 'Plucky', 'Quiet', 'Rapid', 'Sleepy', 'Sunny', 'Witty'];
 
-  type One = { key: string } & ({ kind: 'person'; who: Person } | { kind: 'bot'; who: Bot });
+  type One = { key: string } & ({ kind: 'person'; you?: boolean; who: Person } | { kind: 'bot'; who: Bot });
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const countries = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
@@ -472,7 +473,8 @@ const faces = critters.map(({ id }) => id).filter((id) => id !== 'robot');
       const say = (before: string, what: string | null, after = '') => what && words.push(before, element('b', '', what), after);
       if (one.kind === 'person') {
         const { who } = one;
-        say('', nameOf(who), who.visits > 1 ? ` (${who.visits}x repeat visitor)` : '');
+        say('', one.you ? 'You' : nameOf(who), who.visits > 1 ? ` (${who.visits}x repeat visitor)` : '');
+        if (one.you && isMine()) words.push(' (hidden from others)');
         say(' using ', who.system);
         say(' on ', who.device);
         say(' in ', who.browser);
@@ -685,13 +687,15 @@ const faces = critters.map(({ id }) => id).filter((id) => id !== 'robot');
 
     const update = () => {
       heard = Date.now();
+      const { you } = everyone;
       const now = [
+        ...(you ? [{ kind: 'person', key: 'you', you: true, who: you } satisfies One] : []),
         ...everyone.people.map((who): One => ({ kind: 'person', key: `person-${who.face}`, who })),
         ...everyone.bots.map((who): One => ({ kind: 'bot', key: `bot-${who.key}`, who })),
       ];
-      // People, then bots; each keeps its place while it's here, and the new ones come after
+      // You, the other people, then bots; each keeps its place while it's here, and the new ones come after
       const was = new Map(all.map(({ key }, index) => [key, index]));
-      const rank = ({ kind, key }: One) => (kind === 'bot' ? 1e6 : 0) + (was.get(key) ?? 1e5);
+      const rank = ({ kind, key }: One) => key === 'you' ? -1 : (kind === 'bot' ? 1e6 : 0) + (was.get(key) ?? 1e5);
       all = now.sort((a, b) => rank(a) - rank(b));
       draw();
     };

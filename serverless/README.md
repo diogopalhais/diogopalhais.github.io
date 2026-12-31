@@ -74,7 +74,8 @@ shows (`src/components/LiveVisitors.astro`):
   half an hour. The names are in `serverless/markdown/bots.js`, from the User-Agent, which is
   easy to fake. A bot that Cloudflare blocks never gets to the worker, so it never shows.
 
-A browser marked with `?me` reads the list and is never on it.
+A browser marked with `?me` reads the list and is never on it: it sees its own face, marked
+"hidden from others", and nobody else does.
 
 **Deploy this worker before the Markdown one**, which is bound to its `Live` class.
 
